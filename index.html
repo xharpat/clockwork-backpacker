@@ -1,0 +1,3857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>The Clockwork Backpacker</title>
+<style>
+  :root {
+    --brass-hi: #f6d57a;
+    --brass: #c9963c;
+    --brass-lo: #7a521d;
+    --copper: #b8673a;
+    --stone-dark: #221d18;
+    --panel: rgba(29, 23, 18, 0.78);
+    --panel-border: rgba(226, 179, 86, 0.62);
+    --ivory: #f8eed9;
+    --cyan: #57f0ff;
+    --cyan-deep: #1599b5;
+    --emerald: #57f2a8;
+    --ruby: #ff5b6e;
+    --amber: #ffb443;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1b2838;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ivory);
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+
+  /* Overlay containers */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* HUD */
+  #hud {
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 16px 14px;
+  }
+  #hud.active { display: flex; }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .chip {
+    background: linear-gradient(180deg, rgba(42, 33, 25, 0.86), rgba(22, 17, 13, 0.88));
+    border: 1.5px solid var(--panel-border);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,233,174,0.22);
+    border-radius: 12px;
+    padding: 7px 12px;
+    backdrop-filter: blur(6px);
+    pointer-events: auto;
+  }
+
+  .left-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 196px;
+  }
+
+  .hearts-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .heart {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .heart.empty { opacity: 0.28; transform: scale(0.88); }
+
+  .tier-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--brass-hi);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .xp-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(201,150,60,0.4);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 3px;
+  }
+  .xp-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #d89b38, #ffe588, #63f3ff);
+    transition: width 0.28s ease;
+  }
+
+  .zone-pill {
+    text-align: center;
+    padding: 6px 16px;
+    min-width: 170px;
+  }
+  .zone-name {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--brass-hi);
+    text-transform: uppercase;
+  }
+  .gem-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 11px;
+    color: rgba(248, 238, 217, 0.85);
+  }
+  .gem-dot {
+    width: 9px;
+    height: 9px;
+    transform: rotate(45deg);
+    border: 1.5px solid rgba(110, 248, 186, 0.6);
+    background: rgba(0,0,0,0.35);
+    transition: all 0.25s ease;
+  }
+  .gem-dot.found {
+    background: var(--emerald);
+    border-color: #d6ffea;
+    box-shadow: 0 0 8px var(--emerald);
+  }
+
+  .right-stack {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .res-bar {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .res-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .res-dot {
+    width: 12px;
+    height: 12px;
+    display: inline-block;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .res-coin { background: radial-gradient(circle at 35% 30%, #fff4b8, #f2b73a 58%, #9a6411); box-shadow: 0 0 6px rgba(255,204,77,0.45); }
+  .res-gear { background: radial-gradient(circle at 35% 30%, #ffd89a, #c77b36 65%, #6e3d17); border: 1.5px dashed #ffd89a; }
+  .res-core { background: radial-gradient(circle at 35% 30%, #d8ffff, #49ebff 55%, #0c6d8a); box-shadow: 0 0 8px rgba(87,240,255,0.65); }
+  .res-relic { background: radial-gradient(circle at 35% 30%, #fff0a8, #e8962c 60%, #7d400c); border-radius: 3px; transform: rotate(45deg); width: 10px; height: 10px; }
+  .res-gem { background: linear-gradient(135deg, #c9ffe4, #3ce896 55%, #0e7c52); border-radius: 2px; transform: rotate(45deg); width: 10px; height: 10px; box-shadow: 0 0 8px rgba(87,242,168,0.7); }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--brass-hi);
+    font-size: 15px;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .icon-btn:hover { transform: translateY(-1px); border-color: var(--brass-hi); }
+
+  /* Bottom gadget belt */
+  .hud-bottom {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .gadget-slot {
+    position: relative;
+    min-width: 114px;
+    height: 82px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    overflow: hidden;
+  }
+  .gadget-slot:hover { transform: translateY(-2px); border-color: var(--brass-hi); }
+  .gadget-slot.locked { opacity: 0.56; filter: grayscale(0.45); }
+  .gadget-slot.upgraded {
+    border-color: rgba(99, 240, 255, 0.8);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4), 0 0 12px rgba(87,240,255,0.22);
+  }
+  .gadget-slot.maxed {
+    border-color: #ffe382;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.42), 0 0 16px rgba(255,212,84,0.38);
+  }
+  .gadget-slot.super-ready {
+    border-color: #ffe97d;
+    box-shadow: 0 0 22px rgba(255,204,70,0.72), 0 0 8px rgba(87,240,255,0.65);
+    animation: superPulse 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes superPulse {
+    from { transform: translateY(-1px) scale(1.0); }
+    to { transform: translateY(-3px) scale(1.045); }
+  }
+
+  .slot-key {
+    position: static;
+    align-self: center;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    color: rgba(248, 238, 217, 0.78);
+    background: rgba(0,0,0,0.44);
+    padding: 2px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+  .slot-icon {
+    font-size: 18px;
+    line-height: 1;
+    margin-top: 1px;
+  }
+  .slot-name {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ivory);
+  }
+  .slot-sub {
+    font-size: 9.5px;
+    color: var(--brass-hi);
+    margin-top: 1px;
+  }
+  .super-bar-bg {
+    width: 100%;
+    height: 4px;
+    background: rgba(0,0,0,0.5);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 3px;
+  }
+  .super-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f09c2b, #ffe46e, #66f5ff);
+    transition: width 0.2s ease;
+  }
+
+  .repair-chip {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffd5d8;
+    border-color: rgba(255, 107, 122, 0.75);
+    cursor: pointer;
+  }
+  .repair-chip.visible { display: inline-flex; }
+
+  /* Toast Banner */
+  #toast {
+    position: fixed;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    padding: 8px 20px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(48, 36, 22, 0.94), rgba(24, 18, 13, 0.94));
+    border: 1.5px solid var(--brass-hi);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45), 0 0 18px rgba(246,213,122,0.28);
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #fff2c2;
+    opacity: 0;
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    pointer-events: none;
+    z-index: 18;
+    white-space: nowrap;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  #toast.gem {
+    border-color: var(--emerald);
+    color: #d6ffea;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45), 0 0 22px rgba(87,242,168,0.4);
+  }
+
+  /* Boss bar */
+  #bossBarWrap {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(440px, 80vw);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 12;
+    pointer-events: none;
+  }
+  #bossBarWrap.active { display: flex; }
+  .boss-title {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    color: #ffdd8c;
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.75);
+  }
+  .boss-track {
+    width: 100%;
+    height: 12px;
+    background: rgba(18, 12, 10, 0.85);
+    border: 2px solid #d99f45;
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .boss-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #b8293d, #ff6240, #ffc857);
+    transition: width 0.15s ease;
+  }
+
+  /* Title Screen */
+  #titleScreen {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5.5vh 20px 6vh;
+    pointer-events: auto;
+    background: radial-gradient(circle at 50% 42%, rgba(255, 224, 150, 0.06), rgba(14, 20, 30, 0.34));
+  }
+  #titleScreen.hidden { display: none; }
+
+  .title-card {
+    text-align: center;
+    max-width: 720px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: #ffe39b;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.65);
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+  h1.game-title {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: clamp(34px, 5.8vw, 62px);
+    line-height: 1.05;
+    color: #fff2cc;
+    text-shadow:
+      0 3px 0 #7b4e18,
+      0 6px 0 rgba(34, 22, 10, 0.72),
+      0 12px 32px rgba(0, 0, 0, 0.55);
+    letter-spacing: 0.02em;
+  }
+  .tagline {
+    margin-top: 12px;
+    font-size: clamp(13px, 1.8vw, 16px);
+    color: rgba(255, 244, 214, 0.92);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.65);
+  }
+
+  .title-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brass-btn {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #2b1a07;
+    background: linear-gradient(180deg, #ffe799 0%, #e1a843 52%, #b8781f 100%);
+    border: 2px solid #fff0be;
+    border-radius: 999px;
+    padding: 13px 38px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #663d0e, 0 12px 28px rgba(0,0,0,0.45), 0 0 28px rgba(255, 210, 96, 0.35);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+  }
+  .brass-btn:hover {
+    filter: brightness(1.07);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 #663d0e, 0 14px 32px rgba(0,0,0,0.5), 0 0 34px rgba(255, 218, 112, 0.5);
+  }
+  .brass-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 3px 0 #663d0e, 0 6px 14px rgba(0,0,0,0.45);
+  }
+
+  .controls-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 14px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(24, 19, 15, 0.68);
+    border: 1px solid rgba(226, 179, 86, 0.45);
+    font-size: 11.5px;
+    color: rgba(248, 238, 217, 0.9);
+    backdrop-filter: blur(5px);
+  }
+  .controls-strip kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    margin-right: 3px;
+    border-radius: 4px;
+    background: rgba(255, 232, 174, 0.18);
+    border: 1px solid rgba(246, 213, 122, 0.5);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--brass-hi);
+  }
+
+  /* Modal Screens (Pause / Victory / Game Over) */
+  .modal-screen {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 14, 18, 0.58);
+    backdrop-filter: blur(5px);
+    pointer-events: auto;
+    z-index: 25;
+  }
+  .modal-screen.active { display: flex; }
+
+  .modal-card {
+    width: min(440px, 92vw);
+    background: linear-gradient(180deg, rgba(46, 36, 27, 0.96), rgba(24, 19, 15, 0.97));
+    border: 2px solid var(--brass-hi);
+    border-radius: 18px;
+    padding: 26px 26px 24px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,240,190,0.28);
+  }
+  .modal-card h2 {
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: 28px;
+    color: #ffe9a8;
+    margin-bottom: 6px;
+  }
+  .modal-sub {
+    font-size: 13px;
+    color: rgba(248, 238, 217, 0.8);
+    margin-bottom: 18px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .stat-box {
+    background: rgba(0,0,0,0.32);
+    border: 1px solid rgba(201,150,60,0.35);
+    border-radius: 10px;
+    padding: 9px 10px;
+  }
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(246,213,122,0.82);
+  }
+  .stat-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--ivory);
+    margin-top: 2px;
+  }
+
+  .rank-badge {
+    display: inline-block;
+    font-family: Georgia, serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: #2b1a07;
+    background: linear-gradient(135deg, #fff0a8, #e6a839);
+    padding: 2px 16px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+    box-shadow: 0 0 20px rgba(255,212,96,0.45);
+  }
+
+  .btn-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .ghost-btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brass-hi);
+    background: rgba(255,255,255,0.06);
+    border: 1.5px solid rgba(226,179,86,0.6);
+    border-radius: 999px;
+    padding: 11px 22px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .ghost-btn:hover { background: rgba(255,233,174,0.14); }
+
+  @media (max-width: 720px) {
+    .hud-top { flex-wrap: wrap; }
+    .zone-pill { order: 3; width: 100%; }
+    #toast { top: 128px; font-size: 12px; padding: 6px 14px; max-width: 92vw; white-space: normal; text-align: center; }
+    .gadget-slot { min-width: 76px; height: 74px; padding: 5px 5px 5px; }
+    .slot-name { font-size: 9.2px; }
+    .controls-strip { font-size: 10.5px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- In-game HUD -->
+<div id="hud" class="overlay">
+  <div class="hud-top">
+    <div class="chip left-stack">
+      <div class="hearts-row" id="heartsRow"></div>
+      <div>
+        <div class="tier-row">
+          <span id="tierLabel">Tier I · Satchel</span>
+          <span id="tierPct">0%</span>
+        </div>
+        <div class="xp-track"><div class="xp-fill" id="tierFill"></div></div>
+      </div>
+    </div>
+
+    <div class="chip zone-pill">
+      <div class="zone-name" id="zoneName">Sunlit Outskirts</div>
+      <div class="gem-dots" id="gemDots">
+        <span>GEMS</span>
+        <span class="gem-dot"></span>
+        <span class="gem-dot"></span>
+        <span class="gem-dot"></span>
+        <span class="gem-dot"></span>
+      </div>
+    </div>
+
+    <div class="right-stack">
+      <div class="chip res-bar">
+        <span class="res-item" title="Brass Coins"><i class="res-dot res-coin"></i><span id="cCoins">0</span></span>
+        <span class="res-item" title="Brass Gears"><i class="res-dot res-gear"></i><span id="cGears">0</span></span>
+        <span class="res-item" title="Power Cores"><i class="res-dot res-core"></i><span id="cCores">0</span></span>
+        <span class="res-item" title="Ancient Relics"><i class="res-dot res-relic"></i><span id="cRelics">0</span></span>
+        <span class="res-item" title="Rare Gems"><i class="res-dot res-gem"></i><span id="cGems">0</span></span>
+      </div>
+      <button class="chip icon-btn" id="muteBtn" title="Toggle Audio (M)">🔊</button>
+      <button class="chip icon-btn" id="pauseBtn" title="Pause (Esc)">⏸</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <button class="chip gadget-slot" id="slotSling" title="Slingshot (Left Click / J)">
+      <span class="slot-key">LMB / J</span>
+      <div class="slot-icon">🎯</div>
+      <div class="slot-name" id="slingName">Pebble Sling</div>
+      <div class="slot-sub" id="slingSub">2 Cores → Plasma</div>
+    </button>
+
+    <button class="chip gadget-slot" id="slotHammer" title="Melee / Shockwave Hammer (F / K)">
+      <span class="slot-key">F / K</span>
+      <div class="slot-icon">🔨</div>
+      <div class="slot-name" id="hammerName">Brass Wrench</div>
+      <div class="slot-sub" id="hammerSub">2 Relics → Hammer</div>
+    </button>
+
+    <button class="chip gadget-slot locked" id="slotGrapple" title="Grappling Hook (E / Right Click)">
+      <span class="slot-key">E / RMB</span>
+      <div class="slot-icon">🪝</div>
+      <div class="slot-name" id="grappleName">Hook Locked</div>
+      <div class="slot-sub" id="grappleSub">0/3 Gears</div>
+    </button>
+
+    <button class="chip gadget-slot locked" id="slotSuper" title="Clockwork Cataclysm (Q)">
+      <span class="slot-key">Q</span>
+      <div class="slot-icon">⚙️</div>
+      <div class="slot-name" id="superName">Cataclysm</div>
+      <div class="slot-sub" id="superSub">0/25 Coins</div>
+      <div class="super-bar-bg"><div class="super-bar-fill" id="superFill"></div></div>
+    </button>
+
+    <button class="chip repair-chip" id="repairBtn" title="Spend 15 coins to restore 1 Heart (H)">
+      <span>❤ +1</span>
+      <span style="color:#ffe39b">15🪙 [H]</span>
+    </button>
+  </div>
+</div>
+
+<!-- Boss Health Bar -->
+<div id="bossBarWrap">
+  <div class="boss-title">Arch-Golem Hyperion · Citadel Guardian</div>
+  <div class="boss-track"><div class="boss-fill" id="bossFill"></div></div>
+</div>
+
+<!-- Notification Toast -->
+<div id="toast"></div>
+
+<!-- Title Screen -->
+<div id="titleScreen" class="overlay">
+  <div class="title-card">
+    <div class="eyebrow">Steampunk &amp; Ancient Sky Ruins</div>
+    <h1 class="game-title">The Clockwork<br/>Backpacker</h1>
+    <p class="tagline">Collect gears, power cores &amp; ancient relics to evolve your mechanical backpack across floating temple islands.</p>
+  </div>
+
+  <div class="title-actions">
+    <button class="brass-btn" id="startBtn">Begin Expedition</button>
+    <div class="controls-strip">
+      <span><kbd>A/D</kbd> Move</span>
+      <span><kbd>Space</kbd> Jump / Double</span>
+      <span><kbd>LMB/J</kbd> Slingshot</span>
+      <span><kbd>F/K</kbd> Hammer</span>
+      <span><kbd>E/RMB</kbd> Grapple</span>
+      <span><kbd>Q</kbd> Super Move (25🪙)</span>
+      <span><kbd>H</kbd> Repair (15🪙)</span>
+    </div>
+  </div>
+</div>
+
+<!-- Pause Modal -->
+<div id="pauseModal" class="overlay modal-screen">
+  <div class="modal-card">
+    <h2>Expedition Paused</h2>
+    <p class="modal-sub">Catch your breath above the clouds.</p>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-label">Backpack Stage</div><div class="stat-val" id="pTier">I</div></div>
+      <div class="stat-box"><div class="stat-label">Rare Gems</div><div class="stat-val" id="pGems">0/4</div></div>
+      <div class="stat-box"><div class="stat-label">Coins Carried</div><div class="stat-val" id="pCoins">0</div></div>
+      <div class="stat-box"><div class="stat-label">Monsters Stopped</div><div class="stat-val" id="pKills">0</div></div>
+    </div>
+    <div class="btn-row">
+      <button class="brass-btn" id="resumeBtn">Resume</button>
+      <button class="ghost-btn" id="restartPauseBtn">Restart</button>
+    </div>
+  </div>
+</div>
+
+<!-- Victory Modal -->
+<div id="victoryModal" class="overlay modal-screen">
+  <div class="modal-card">
+    <h2>Sky Citadel Cleared!</h2>
+    <p class="modal-sub">Arch-Golem Hyperion has been silenced &amp; the ancient spire gleams again.</p>
+    <div class="rank-badge" id="vRank">RANK S</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-label">Backpack Tier</div><div class="stat-val" id="vTier">V</div></div>
+      <div class="stat-box"><div class="stat-label">Rare Gems</div><div class="stat-val" id="vGems">0/4</div></div>
+      <div class="stat-box"><div class="stat-label">Total Score</div><div class="stat-val" id="vScore">0</div></div>
+      <div class="stat-box"><div class="stat-label">Clear Time</div><div class="stat-val" id="vTime">0:00</div></div>
+    </div>
+    <div class="btn-row">
+      <button class="brass-btn" id="playAgainBtn">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game Over Modal -->
+<div id="gameOverModal" class="overlay modal-screen">
+  <div class="modal-card">
+    <h2>Backpack Overheated</h2>
+    <p class="modal-sub">A rescue balloon caught you, though the ruins await your return.</p>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-label">Backpack Tier</div><div class="stat-val" id="gTier">I</div></div>
+      <div class="stat-box"><div class="stat-label">Rare Gems</div><div class="stat-val" id="gGems">0/4</div></div>
+      <div class="stat-box"><div class="stat-label">Score</div><div class="stat-val" id="gScore">0</div></div>
+      <div class="stat-box"><div class="stat-label">Coins Collected</div><div class="stat-val" id="gCoins">0</div></div>
+    </div>
+    <div class="btn-row">
+      <button class="brass-btn" id="retryBtn">Retry Expedition</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// =====================================================================
+//  1. CANVAS & CORE CONSTANTS
+// =====================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let W = window.innerWidth;
+let H = window.innerHeight;
+let DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const GRAVITY = 1580;
+const WORLD_WIDTH = 6650;
+const VOID_Y = 920;
+const SUPER_COST = 25;
+const REPAIR_COST = 15;
+
+const TIER_NAMES = [
+  'Tier I · Satchel',
+  'Tier II · Gearsmith',
+  'Tier III · Aether-Pack',
+  'Tier IV · Relic Bearer',
+  'Tier V · Master Clockwork'
+];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// =====================================================================
+//  2. WEB AUDIO SYNTHESIZER (Steampunk & Ruins Soundscape)
+// =====================================================================
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.coinCombo = 0;
+    this.lastCoinT = 0;
+    this.master = null;
+  }
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.ratio.value = 6;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.34;
+    this.master.connect(comp);
+    comp.connect(this.ctx.destination);
+  }
+  setMuted(m) {
+    this.muted = m;
+    if (this.master) this.master.gain.value = m ? 0 : 0.34;
+  }
+  tone(freq, dur, type = 'sine', vol = 0.25, slideTo = null, delay = 0) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.014, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+  noise(dur, vol = 0.2, freq = 900, delay = 0) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + delay;
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = freq;
+    filt.Q.value = 1.1;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.master);
+    src.start(t);
+  }
+  coin() {
+    const now = performance.now();
+    this.coinCombo = (now - this.lastCoinT < 680) ? Math.min(this.coinCombo + 1, 9) : 0;
+    this.lastCoinT = now;
+    const base = 740 * Math.pow(1.06, this.coinCombo);
+    this.tone(base, 0.09, 'triangle', 0.22);
+    this.tone(base * 1.5, 0.14, 'sine', 0.18, null, 0.045);
+  }
+  gear() {
+    this.tone(520, 0.08, 'square', 0.11, 780);
+    this.tone(1040, 0.12, 'triangle', 0.18, 1280, 0.04);
+    this.noise(0.06, 0.09, 2600, 0.01);
+  }
+  core() {
+    this.tone(440, 0.18, 'sine', 0.22, 880);
+    this.tone(660, 0.24, 'triangle', 0.16, 1320, 0.06);
+    this.tone(990, 0.28, 'sine', 0.14, 1485, 0.12);
+  }
+  relic() {
+    [392, 493.88, 587.33, 783.99].forEach((f, i) => {
+      this.tone(f, 0.3, 'triangle', 0.18, null, i * 0.055);
+    });
+  }
+  gem() {
+    [523.25, 659.25, 783.99, 987.77, 1318.5].forEach((f, i) => {
+      this.tone(f, 0.42, 'sine', 0.2, null, i * 0.06);
+      this.tone(f * 2, 0.28, 'triangle', 0.08, null, i * 0.06 + 0.03);
+    });
+  }
+  upgrade() {
+    this.noise(0.18, 0.16, 1400);
+    [293.66, 369.99, 440, 587.33, 739.99].forEach((f, i) => {
+      this.tone(f, 0.36, 'sawtooth', 0.09, null, i * 0.065);
+      this.tone(f, 0.4, 'triangle', 0.16, null, i * 0.065);
+    });
+  }
+  jump(isDouble = false) {
+    if (isDouble) {
+      this.noise(0.12, 0.16, 1800);
+      this.tone(260, 0.14, 'triangle', 0.16, 520);
+    } else {
+      this.tone(190, 0.13, 'triangle', 0.18, 390);
+    }
+  }
+  sling(tier) {
+    if (tier === 0) {
+      this.tone(280, 0.09, 'triangle', 0.18, 120);
+      this.noise(0.05, 0.1, 1400);
+    } else if (tier === 1) {
+      this.tone(860, 0.14, 'sawtooth', 0.13, 210);
+      this.tone(1240, 0.1, 'sine', 0.12, 420);
+    } else {
+      this.tone(1080, 0.18, 'sawtooth', 0.16, 180);
+      this.tone(540, 0.2, 'triangle', 0.16, 110);
+      this.noise(0.08, 0.12, 2200);
+    }
+  }
+  hammer(tier) {
+    if (tier === 0) {
+      this.tone(240, 0.11, 'square', 0.14, 90);
+      this.noise(0.08, 0.16, 1000);
+    } else {
+      this.tone(150, 0.28, 'sawtooth', 0.24, 42);
+      this.tone(95, 0.34, 'sine', 0.32, 34);
+      this.noise(0.24, 0.26, 620);
+    }
+  }
+  grapple() {
+    this.tone(360, 0.1, 'sawtooth', 0.12, 1100);
+    this.tone(920, 0.09, 'square', 0.12, 620, 0.05);
+  }
+  steam() {
+    this.noise(0.28, 0.18, 1600);
+    this.tone(160, 0.18, 'sine', 0.14, 340);
+  }
+  hit(heavy = false) {
+    this.tone(heavy ? 120 : 210, heavy ? 0.18 : 0.09, 'square', heavy ? 0.2 : 0.13, 55);
+    this.noise(heavy ? 0.14 : 0.07, heavy ? 0.2 : 0.12, heavy ? 550 : 1200);
+  }
+  enemyDown() {
+    this.tone(300, 0.16, 'sawtooth', 0.15, 70);
+    this.tone(150, 0.2, 'triangle', 0.18, 48, 0.03);
+    this.noise(0.18, 0.18, 900);
+  }
+  hurt() {
+    this.tone(190, 0.22, 'sawtooth', 0.22, 65);
+    this.noise(0.16, 0.18, 480);
+  }
+  switchOn() {
+    this.tone(587.33, 0.12, 'triangle', 0.2, 880);
+    this.tone(880, 0.22, 'sine', 0.2, 1174.66, 0.05);
+  }
+  superMove() {
+    // Big clock chime + bass boom + shimmering brass chord
+    this.tone(55, 0.9, 'sine', 0.42, 32);
+    this.noise(0.45, 0.28, 1100, 0.05);
+    [220, 277.18, 329.63, 440, 554.37, 659.25, 880].forEach((f, i) => {
+      this.tone(f, 0.85, i < 3 ? 'sawtooth' : 'triangle', i < 3 ? 0.11 : 0.15, f * 1.01, i * 0.03);
+    });
+    this.tone(1760, 0.5, 'sine', 0.12, 880, 0.1);
+  }
+  victory() {
+    [392, 493.88, 587.33, 783.99, 987.77, 1174.66].forEach((f, i) => {
+      this.tone(f, 0.55, 'triangle', 0.2, null, i * 0.09);
+      this.tone(f * 0.5, 0.55, 'sine', 0.12, null, i * 0.09);
+    });
+  }
+}
+const sfx = new SoundFX();
+
+// =====================================================================
+//  3. INPUT STATE
+// =====================================================================
+const keys = {};
+const justPressed = {};
+const mouse = { x: W / 2, y: H / 2, down: false, rightJust: false, leftJust: false };
+
+function clearJust() {
+  for (const k in justPressed) delete justPressed[k];
+  mouse.leftJust = false;
+  mouse.rightJust = false;
+}
+
+window.addEventListener('keydown', (e) => {
+  sfx.unlock();
+  const c = e.code;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c)) e.preventDefault();
+  if (!keys[c]) justPressed[c] = true;
+  keys[c] = true;
+
+  if (c === 'KeyM') toggleMute();
+  if ((c === 'Space' || c === 'Enter') && gameState === 'title') {
+    startGame();
+  }
+  if ((c === 'Escape' || c === 'KeyP') && (gameState === 'playing' || gameState === 'paused')) {
+    togglePause();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+canvas.addEventListener('mousemove', (e) => {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - r.left;
+  mouse.y = e.clientY - r.top;
+});
+canvas.addEventListener('mousedown', (e) => {
+  sfx.unlock();
+  if (e.button === 0) { mouse.down = true; mouse.leftJust = true; }
+  if (e.button === 2) { mouse.rightJust = true; }
+});
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) mouse.down = false;
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// =====================================================================
+//  4. GAME STATE & WORLD OBJECTS
+// =====================================================================
+let gameState = 'title'; // title | playing | paused | victory | gameover
+let worldTime = 0;
+let playTime = 0;
+let hitstop = 0;
+let screenShake = 0;
+let superFlash = 0;
+let superWave = null; // {x, y, r, maxR, t}
+let camX = 0, camY = 0;
+let toastTimer = 0;
+let zoneCurrent = 0;
+
+let platforms = [];
+let crumbleBlocks = [];
+let movingPlatforms = [];
+let steamVents = [];
+let grappleAnchors = [];
+let collectibles = [];
+let enemies = [];
+let projectiles = [];
+let particles = [];
+let floatTexts = [];
+let switches = [];
+let pushBlocks = [];
+let pressurePlates = [];
+let gates = [];
+let checkpoints = [];
+let decorProps = [];
+let bgClouds = [];
+let bgIslands = [];
+let bgMotes = [];
+let activeCheckpoint = { x: 180, y: 420 };
+
+let stats = {
+  score: 0,
+  kills: 0,
+  coinsTotal: 0,
+  damageTaken: 0,
+  supersUsed: 0
+};
+
+// Player & Backpack
+const player = {
+  x: 205, y: 454, w: 30, h: 46,
+  vx: 0, vy: 0,
+  facing: 1,
+  onGround: false,
+  coyote: 0,
+  jumpBuf: 0,
+  jumpsLeft: 2,
+  hp: 5, maxHp: 5,
+  invuln: 0,
+  animT: 0,
+  squashX: 1, squashY: 1,
+  // Inventory
+  coins: 0,
+  gears: 0,
+  cores: 0,
+  relics: 0,
+  gems: 0,
+  // Gadget tiers
+  slingTier: 0,    // 0: Pebble, 1: Plasma, 2: Nova Plasma
+  hammerTier: 0,   // 0: Brass Wrench, 1: Shockwave Hammer, 2: Seismic Hammer
+  grappleTier: 0,  // 0: Locked, 1: Hook, 2: Lightning Winch
+  backpackTier: 0, // 0..4 visual evolution
+  treasurePts: 0,
+  // Combat timers
+  slingCd: 0,
+  hammerCd: 0,
+  hammerAnim: 0,
+  hammerHitIds: new Set(),
+  // Grapple state
+  grappleActive: false,
+  grappleAnchor: null,
+  grappleLen: 120,
+  grappleCd: 0,
+  // Scarf trail
+  scarf: [],
+  // Wings animation
+  wingFlare: 0,
+  recoil: 0
+};
+
+function initScarf() {
+  player.scarf = [];
+  for (let i = 0; i < 7; i++) {
+    player.scarf.push({ x: player.x - i * 6, y: player.y + 14 });
+  }
+}
+
+// =====================================================================
+//  5. LEVEL BUILDER — 3 Rich Steampunk Sky-Ruins Zones
+// =====================================================================
+function addPlat(x, y, w, h, style = 'moss', extra = {}) {
+  platforms.push({ x, y, w, h, style, ...extra });
+}
+function addCoinArc(x1, y1, x2, y2, count, arcH = 44) {
+  for (let i = 0; i < count; i++) {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const cx = lerp(x1, x2, t);
+    const cy = lerp(y1, y2, t) - Math.sin(t * Math.PI) * arcH;
+    collectibles.push({ type: 'coin', x: cx, y: cy, baseY: cy, phase: Math.random() * 6.28, got: false });
+  }
+}
+function addItem(type, x, y, id = null) {
+  collectibles.push({ type, x, y, baseY: y, phase: Math.random() * 6.28, got: false, id });
+}
+
+function buildBackground() {
+  bgClouds = [];
+  for (let i = 0; i < 24; i++) {
+    bgClouds.push({
+      x: Math.random() * 2200,
+      y: 70 + Math.random() * 640,
+      w: 140 + Math.random() * 240,
+      h: 42 + Math.random() * 52,
+      speed: 8 + Math.random() * 14,
+      layer: i % 2
+    });
+  }
+  bgIslands = [];
+  for (let i = 0; i < 16; i++) {
+    bgIslands.push({
+      x: i * 240 + Math.random() * 110,
+      y: 190 + Math.random() * 340,
+      w: 90 + Math.random() * 160,
+      h: 65 + Math.random() * 110,
+      depth: 0.16 + (i % 3) * 0.12,
+      windmill: i % 3 === 0,
+      arch: i % 4 === 1,
+      rot: Math.random() * 6.28
+    });
+  }
+  bgMotes = [];
+  for (let i = 0; i < 55; i++) {
+    bgMotes.push({
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * 760,
+      r: 1.5 + Math.random() * 2.5,
+      spd: 0.5 + Math.random() * 1.2,
+      phase: Math.random() * 6.28,
+      gold: Math.random() > 0.35
+    });
+  }
+}
+
+function buildWorld() {
+  platforms = [];
+  crumbleBlocks = [];
+  movingPlatforms = [];
+  steamVents = [];
+  grappleAnchors = [];
+  collectibles = [];
+  enemies = [];
+  projectiles = [];
+  particles = [];
+  floatTexts = [];
+  switches = [];
+  pushBlocks = [];
+  pressurePlates = [];
+  gates = [];
+  checkpoints = [];
+  decorProps = [];
+
+  buildBackground();
+
+  // ---------------- ZONE 1: SUNLIT OUTSKIRTS (x: 0 .. 2250) ----------------
+  // Starting Island
+  addPlat(60, 500, 440, 120, 'moss');
+  decorProps.push({ x: 110, y: 500, type: 'arch' });
+  decorProps.push({ x: 390, y: 500, type: 'lantern' });
+  addCoinArc(250, 462, 430, 462, 5, 16);
+  addItem('gear', 455, 448);
+
+  // Island 2: First jump + beetle introduction
+  addPlat(580, 480, 360, 110, 'moss');
+  addCoinArc(505, 430, 575, 430, 3, 28);
+  addItem('gear', 690, 435);
+  addItem('core', 835, 428);
+  enemies.push(makeBeetle(770, 456, 610, 910));
+  decorProps.push({ x: 640, y: 480, type: 'pillar' });
+  decorProps.push({ x: 890, y: 480, type: 'windmill' });
+
+  // Island 3: Grapple Unlock + Gear 3
+  addPlat(1020, 460, 330, 120, 'moss');
+  addItem('gear', 1070, 412); // -> Unlocks Grappling Hook right before the chasm!
+  addItem('core', 1170, 412); // -> Unlocks Plasma Slingshot!
+  addCoinArc(1090, 415, 1280, 415, 4, 30);
+  enemies.push(makeBeetle(1250, 436, 1060, 1320));
+  decorProps.push({ x: 1295, y: 460, type: 'lantern' });
+
+  // High optional Risk-vs-Reward Parkour over Island 3-4 -> RARE GEM #1!
+  addPlat(1140, 330, 110, 26, 'brass');
+  crumbleBlocks.push({ x: 1320, y: 270, w: 96, h: 24, state: 'idle', timer: 0 });
+  crumbleBlocks.push({ x: 1475, y: 225, w: 96, h: 24, state: 'idle', timer: 0 });
+  addPlat(1620, 195, 170, 40, 'ruin');
+  addItem('gem', 1705, 148, 'gem1'); // Unlocks Shockwave Hammer EARLY or boosts weapon!
+  addCoinArc(1640, 155, 1770, 155, 3, 22);
+  enemies.push(makeSentinel(1540, 150, 1460, 1650));
+
+  // Main Path Grapple Chasm!
+  grappleAnchors.push({ x: 1460, y: 310, r: 16 });
+  grappleAnchors.push({ x: 1630, y: 325, r: 16 });
+  addCoinArc(1400, 395, 1680, 395, 6, 48);
+  // Safe stepping pillar below for players who prefer jumping
+  addPlat(1495, 555, 120, 60, 'ruin');
+
+  // Island 4: Mini-Puzzle #1 — Dual Bell Switches lower Ancient Rune Gate guarding Relic #1!
+  addPlat(1740, 455, 480, 130, 'ruin');
+  checkpoints.push({ x: 1790, y: 455, activated: false });
+  decorProps.push({ x: 1795, y: 455, type: 'beacon' });
+  addCoinArc(1820, 415, 1980, 415, 4, 18);
+  // Stone enclosure & gate
+  gates.push({ id: 'g1', x: 2040, y: 335, w: 22, h: 120, closedY: 335, openY: 220, curY: 335, open: false, req: ['sw1', 'sw2'] });
+  addPlat(2030, 315, 185, 22, 'ruin'); // roof of alcove
+  switches.push({ id: 'sw1', x: 1895, y: 320, r: 15, on: false, gateId: 'g1' });
+  switches.push({ id: 'sw2', x: 1995, y: 270, r: 15, on: false, gateId: 'g1' });
+  addItem('relic', 2135, 405);
+  addItem('coin', 2095, 415);
+  addItem('coin', 2175, 415);
+  enemies.push(makeSentinel(1940, 355, 1860, 2000));
+
+  // ---------------- ZONE 2: CLOCKWORK AQUEDUCTS (x: 2250 .. 4450) ----------------
+  addPlat(2320, 465, 360, 120, 'ruin');
+  steamVents.push({ x: 2265, y: 500, w: 46, h: 18, power: -760 });
+  addPlat(2250, 518, 76, 48, 'brass');
+  decorProps.push({ x: 2370, y: 465, type: 'windmill' });
+  decorProps.push({ x: 2560, y: 465, type: 'arch' });
+  addCoinArc(2360, 425, 2600, 425, 5, 20);
+  // First Haywire Stone Golem!
+  enemies.push(makeGolem(2530, 465, 2360, 2640));
+
+  // Aqueduct Moving Piston & Crumble Run
+  movingPlatforms.push({ x: 2760, y: 440, w: 120, h: 24, x1: 2760, y1: 440, x2: 2940, y2: 370, spd: 0.72, t: 0, dx: 0, dy: 0 });
+  addCoinArc(2780, 385, 2990, 315, 5, 36);
+  grappleAnchors.push({ x: 2890, y: 245, r: 16 });
+
+  // Upper Risk-vs-Reward Sky Tower -> RARE GEM #2!
+  addPlat(2990, 210, 110, 24, 'brass');
+  steamVents.push({ x: 3022, y: 192, w: 46, h: 18, power: -680 });
+  crumbleBlocks.push({ x: 3175, y: 175, w: 92, h: 22, state: 'idle', timer: 0 });
+  addPlat(3340, 155, 190, 36, 'ruin');
+  addItem('gem', 3435, 110, 'gem2');
+  addItem('core', 3380, 118);
+  addItem('gear', 3490, 118);
+  enemies.push(makeSentinel(3280, 130, 3200, 3380));
+
+  // Main Path Aqueduct Plaza (Mini-Puzzle #2: Push/Hammer Brass Cube onto Pressure Plate!)
+  addPlat(3080, 445, 620, 140, 'ruin');
+  decorProps.push({ x: 3125, y: 445, type: 'pillar' });
+  decorProps.push({ x: 3560, y: 445, type: 'lantern' });
+  addItem('relic', 3220, 398); // -> Unlocks Shockwave Hammer on main path!
+  enemies.push(makeBeetle(3290, 421, 3120, 3440));
+  enemies.push(makeSentinel(3470, 315, 3320, 3600));
+  // Push block + Pressure plate -> raises hidden Gem Vault gate!
+  pushBlocks.push({ x: 3260, y: 407, w: 38, h: 38, vx: 0, vy: 0, minX: 3100, maxX: 3525 });
+  pressurePlates.push({ id: 'p1', x: 3440, y: 437, w: 68, h: 8, on: false, gateId: 'g2' });
+  gates.push({ id: 'g2', x: 3565, y: 315, w: 22, h: 130, closedY: 315, openY: 195, curY: 315, open: false, req: ['p1'] });
+  addPlat(3555, 295, 145, 22, 'ruin');
+  addItem('gem', 3638, 396, 'gem3');
+  addItem('coin', 3608, 408);
+  addItem('coin', 3668, 408);
+  addCoinArc(3160, 400, 3400, 400, 5, 26);
+
+  // Grapple Gauntlet & Steam Canyon
+  grappleAnchors.push({ x: 3810, y: 295, r: 16 });
+  grappleAnchors.push({ x: 3985, y: 260, r: 16 });
+  addPlat(3845, 515, 110, 40, 'brass');
+  steamVents.push({ x: 3877, y: 497, w: 46, h: 18, power: -820 });
+  addCoinArc(3760, 355, 4040, 315, 7, 45);
+  enemies.push(makeSentinel(3910, 340, 3810, 4000));
+
+  // Pre-Citadel Checkpoint Island
+  addPlat(4100, 430, 440, 140, 'moss');
+  checkpoints.push({ x: 4160, y: 430, activated: false });
+  decorProps.push({ x: 4165, y: 430, type: 'beacon' });
+  decorProps.push({ x: 4380, y: 430, type: 'windmill' });
+  addItem('gear', 4240, 384);
+  addItem('core', 4310, 384);
+  addItem('coin', 4380, 388);
+  addItem('coin', 4425, 388);
+  enemies.push(makeBeetle(4330, 406, 4180, 4510));
+  enemies.push(makeGolem(4440, 430, 4240, 4520));
+
+  // ---------------- ZONE 3: THE SKY CITADEL (x: 4550 .. 6600) ----------------
+  addPlat(4630, 390, 280, 120, 'citadel');
+  addCoinArc(4560, 360, 4630, 350, 3, 28);
+  grappleAnchors.push({ x: 4770, y: 230, r: 16 });
+  enemies.push(makeSentinel(4760, 290, 4650, 4880));
+
+  // Citadel Puzzle #3: Cracked Wall + Dual Rune Switches guarding RARE GEM #4!
+  addPlat(4990, 360, 560, 140, 'citadel');
+  decorProps.push({ x: 5060, y: 360, type: 'arch' });
+  decorProps.push({ x: 5470, y: 360, type: 'pillar' });
+  // Cracked breakable wall on upper terrace (smash with Hammer or charged Slingshot!)
+  addPlat(5180, 210, 280, 24, 'citadel');
+  gates.push({ id: 'wall1', x: 5280, y: 234, w: 30, h: 126, closedY: 234, openY: 234, curY: 234, open: false, breakable: true, hp: 3, maxHp: 3 });
+  addItem('gem', 5370, 312, 'gem4');
+  addItem('relic', 5430, 312);
+  addItem('core', 5320, 168);
+  addItem('gear', 5240, 168);
+  addCoinArc(5040, 320, 5220, 320, 5, 18);
+  enemies.push(makeBeetle(5120, 336, 5010, 5240));
+  enemies.push(makeGolem(5470, 360, 5340, 5530));
+  enemies.push(makeSentinel(5140, 240, 5020, 5260));
+
+  // Approach Steps to Boss Sanctum
+  movingPlatforms.push({ x: 5620, y: 390, w: 120, h: 24, x1: 5620, y1: 390, x2: 5760, y2: 330, spd: 0.9, t: 0.3, dx: 0, dy: 0 });
+  addCoinArc(5610, 325, 5780, 275, 5, 32);
+
+  // GRAND SANCTUM BOSS ARENA (x: 5830 .. 6580)
+  addPlat(5830, 440, 740, 170, 'citadel');
+  // Elevated side ledges with grapple rings for tactical boss dodging!
+  addPlat(5895, 310, 125, 22, 'brass');
+  addPlat(6380, 310, 125, 22, 'brass');
+  grappleAnchors.push({ x: 6045, y: 215, r: 16 });
+  grappleAnchors.push({ x: 6355, y: 215, r: 16 });
+  decorProps.push({ x: 5870, y: 440, type: 'beacon' });
+  decorProps.push({ x: 6200, y: 440, type: 'giantArch' });
+  decorProps.push({ x: 6520, y: 440, type: 'beacon' });
+  checkpoints.push({ x: 5875, y: 440, activated: false });
+  addItem('coin', 5955, 272);
+  addItem('coin', 6445, 272);
+  addItem('gear', 6200, 240);
+
+  // Boss: Arch-Golem Hyperion!
+  enemies.push(makeBoss(6340, 440));
+}
+
+// Enemy factories
+let nextEnemyId = 1;
+function makeBeetle(x, y, minX, maxX) {
+  return {
+    id: nextEnemyId++, type: 'beetle',
+    x, y, w: 34, h: 24,
+    vx: 65, vy: 0, dir: 1,
+    minX, maxX,
+    hp: 3, maxHp: 3,
+    state: 'patrol', timer: 0, hurtFlash: 0,
+    dead: false, keyRot: 0, legT: 0
+  };
+}
+function makeSentinel(x, y, minX, maxX) {
+  return {
+    id: nextEnemyId++, type: 'sentinel',
+    x, y, baseY: y, w: 38, h: 38,
+    vx: 0, vy: 0,
+    minX, maxX,
+    hp: 4, maxHp: 4,
+    state: 'hover', timer: rand(1.1, 2.3), charge: 0,
+    rot: rand(0, 6.28), hurtFlash: 0, dead: false
+  };
+}
+function makeGolem(x, groundY, minX, maxX) {
+  const h = 68;
+  return {
+    id: nextEnemyId++, type: 'golem',
+    x, y: groundY - h, groundY, w: 54, h,
+    vx: 38, vy: 0, dir: -1,
+    minX, maxX,
+    hp: 10, maxHp: 10,
+    state: 'patrol', timer: 1.6, slamTele: 0,
+    hurtFlash: 0, dead: false, stepT: 0
+  };
+}
+function makeBoss(x, groundY) {
+  const h = 112;
+  return {
+    id: nextEnemyId++, type: 'boss',
+    x, y: groundY - h, groundY, w: 86, h,
+    vx: 0, vy: 0, dir: -1,
+    minX: 5870, maxX: 6460,
+    hp: 44, maxHp: 44,
+    state: 'idle', timer: 1.4, phase: 1,
+    attackIdx: 0, slamTele: 0, engaged: false,
+    hurtFlash: 0, dead: false, stepT: 0, orbRot: 0
+  };
+}
+
+// =====================================================================
+//  6. PARTICLES & FLOATING TEXT
+// =====================================================================
+function spawnParticles(x, y, count, color, spd = 180, size = 4, gravity = 380, shape = 'circle') {
+  for (let i = 0; i < count; i++) {
+    const ang = rand(0, Math.PI * 2);
+    const s = rand(spd * 0.25, spd);
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * s,
+      vy: Math.sin(ang) * s - rand(20, 90),
+      life: rand(0.28, 0.72),
+      maxLife: 0.72,
+      color, size: rand(size * 0.55, size * 1.25),
+      gravity, shape,
+      rot: rand(0, 6.28), vrot: rand(-8, 8)
+    });
+  }
+}
+
+function spawnShockRing(x, y, maxR, color = '#6ef2ff', width = 5) {
+  particles.push({
+    x, y, vx: 0, vy: 0,
+    life: 0.34, maxLife: 0.34,
+    color, size: 12, maxR, width,
+    shape: 'ring', gravity: 0, rot: 0, vrot: 0
+  });
+}
+
+function addFloatText(x, y, text, color = '#ffe999', size = 14) {
+  floatTexts.push({ x, y, text, color, size, life: 1.05, maxLife: 1.05, vy: -58 });
+}
+
+function showToast(text, isGem = false) {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.classList.toggle('gem', isGem);
+  el.classList.add('show');
+  toastTimer = 2.8;
+}
+
+// =====================================================================
+//  7. PROGRESSION & BACKPACK EVOLUTION
+// =====================================================================
+function recalcBackpackTier() {
+  const pts = player.gears * 2 + player.cores * 3 + player.relics * 4 + player.gems * 6 + Math.floor(stats.coinsTotal / 12);
+  player.treasurePts = pts;
+  const thresholds = [0, 6, 14, 24, 36];
+  let newTier = 0;
+  for (let i = thresholds.length - 1; i >= 0; i--) {
+    if (pts >= thresholds[i]) { newTier = i; break; }
+  }
+  if (newTier > player.backpackTier) {
+    player.backpackTier = newTier;
+    sfx.upgrade();
+    spawnParticles(player.x + player.w / 2, player.y + 20, 26, '#ffe478', 260, 5, 160, 'spark');
+    spawnShockRing(player.x + player.w / 2, player.y + 20, 90, '#ffe478', 5);
+    showToast(`Backpack Evolved · ${TIER_NAMES[newTier]}!`);
+    addFloatText(player.x + player.w / 2, player.y - 26, 'BACKPACK EVOLVED!', '#ffe985', 16);
+  }
+  // Compute fill % to next tier
+  if (player.backpackTier >= 4) return 100;
+  const curMin = thresholds[player.backpackTier];
+  const nextMin = thresholds[player.backpackTier + 1];
+  return Math.round(clamp((pts - curMin) / (nextMin - curMin), 0, 1) * 100);
+}
+
+function checkGadgetUnlocks(fromGem = false) {
+  if (fromGem) {
+    // Rare Gems unlock the highest-value locked heavy gadget EARLY or overcharge existing ones!
+    if (player.hammerTier === 0) {
+      player.hammerTier = 1;
+      sfx.upgrade();
+      showToast('Rare Gem · Shockwave Hammer Unlocked Early!', true);
+      return;
+    }
+    if (player.slingTier === 0) {
+      player.slingTier = 1;
+      sfx.upgrade();
+      showToast('Rare Gem · Plasma Slingshot Unlocked Early!', true);
+      return;
+    }
+    if (player.grappleTier === 0) {
+      player.grappleTier = 1;
+      sfx.upgrade();
+      showToast('Rare Gem · Grappling Hook Unlocked Early!', true);
+      return;
+    }
+    if (player.slingTier < 2) {
+      player.slingTier = 2;
+      sfx.upgrade();
+      showToast('Rare Gem · Nova Plasma Slingshot Forged!', true);
+      return;
+    }
+    if (player.hammerTier < 2) {
+      player.hammerTier = 2;
+      sfx.upgrade();
+      showToast('Rare Gem · Seismic Shockwave Hammer Forged!', true);
+      return;
+    }
+    player.grappleTier = 2;
+    sfx.upgrade();
+    showToast('Rare Gem · Lightning Winch Grapple Forged!', true);
+    return;
+  }
+
+  if (player.grappleTier === 0 && player.gears >= 3) {
+    player.grappleTier = 1;
+    sfx.upgrade();
+    spawnShockRing(player.x + player.w / 2, player.y + 20, 75, '#ffd778', 4);
+    showToast('Gadget Built · Grappling Hook [E / RMB]!');
+  }
+  if (player.slingTier === 0 && player.cores >= 2) {
+    player.slingTier = 1;
+    sfx.upgrade();
+    spawnShockRing(player.x + player.w / 2, player.y + 20, 80, '#57f0ff', 4);
+    showToast('Gadget Built · Plasma Slingshot [LMB / J]!');
+  }
+  if (player.hammerTier === 0 && player.relics >= 2) {
+    player.hammerTier = 1;
+    sfx.upgrade();
+    spawnShockRing(player.x + player.w / 2, player.y + 20, 90, '#ffba52', 5);
+    showToast('Gadget Built · Shockwave Hammer [F / K]!');
+  }
+  // Natural tier 2 upgrades from abundance of treasure
+  if (player.grappleTier === 1 && player.gears >= 6) {
+    player.grappleTier = 2;
+    sfx.upgrade();
+    showToast('Upgraded · Lightning Winch Grapple!');
+  }
+  if (player.slingTier === 1 && player.cores >= 5) {
+    player.slingTier = 2;
+    sfx.upgrade();
+    showToast('Upgraded · Nova Plasma Slingshot!');
+  }
+}
+
+// =====================================================================
+//  8. ACTIONS: SLINGSHOT, HAMMER, GRAPPLE, SUPER MOVE, REPAIR
+// =====================================================================
+function fireSlingshot() {
+  if (player.slingCd > 0) return;
+  const cx = player.x + player.w / 2;
+  const cy = player.y + 21;
+
+  // Aim toward mouse cursor when mouse was used/hovered reasonably, otherwise facing direction
+  let dx = player.facing, dy = -0.05;
+  if (mouse.down || mouse.leftJust) {
+    const wx = mouse.x + camX;
+    const wy = mouse.y + camY;
+    dx = wx - cx;
+    dy = wy - cy;
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    player.facing = dx >= 0 ? 1 : -1;
+  } else {
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+  }
+
+  const tier = player.slingTier;
+  const speed = tier === 0 ? 640 : tier === 1 ? 840 : 960;
+  const dmg = tier === 0 ? 1 : tier === 1 ? 2 : 3;
+  player.slingCd = tier === 0 ? 0.28 : tier === 1 ? 0.22 : 0.17;
+  player.recoil = 1;
+
+  sfx.sling(tier);
+  projectiles.push({
+    owner: 'player',
+    x: cx + dx * 18,
+    y: cy + dy * 18,
+    vx: dx * speed,
+    vy: dy * speed,
+    r: tier === 0 ? 5.5 : tier === 1 ? 7.5 : 9.5,
+    dmg,
+    tier,
+    pierce: tier === 2 ? 2 : tier === 1 ? 1 : 0,
+    gravity: tier === 0 ? 280 : 0,
+    life: tier === 0 ? 1.1 : 1.45,
+    hitIds: new Set()
+  });
+
+  if (tier === 2) {
+    // Twin angled plasma mini-bolts!
+    for (const angOff of [-0.14, 0.14]) {
+      const a = Math.atan2(dy, dx) + angOff;
+      projectiles.push({
+        owner: 'player',
+        x: cx + Math.cos(a) * 16,
+        y: cy + Math.sin(a) * 16,
+        vx: Math.cos(a) * speed * 0.94,
+        vy: Math.sin(a) * speed * 0.94,
+        r: 5.5, dmg: 1, tier: 1, pierce: 0, gravity: 0, life: 0.9, hitIds: new Set()
+      });
+    }
+  }
+
+  spawnParticles(cx + dx * 20, cy + dy * 20, tier === 0 ? 4 : 9, tier === 0 ? '#f0cf88' : '#57f0ff', 130, 3, 100);
+}
+
+function swingHammer() {
+  if (player.hammerCd > 0) return;
+  const tier = player.hammerTier;
+  player.hammerCd = tier === 0 ? 0.34 : tier === 1 ? 0.44 : 0.38;
+  player.hammerAnim = 0.28;
+  player.hammerHitIds = new Set();
+  sfx.hammer(tier);
+
+  const cx = player.x + player.w / 2 + player.facing * (tier === 0 ? 32 : 44);
+  const cy = player.y + player.h / 2 + 4;
+  const reach = tier === 0 ? 52 : tier === 1 ? 92 : 122;
+  const dmg = tier === 0 ? 2 : tier === 1 ? 4 : 6;
+
+  if (tier >= 1) {
+    screenShake = Math.max(screenShake, tier === 2 ? 11 : 7);
+    spawnShockRing(cx, player.y + player.h - 4, reach * 1.12, tier === 2 ? '#ffe46d' : '#6cf0ff', tier === 2 ? 7 : 5);
+    spawnParticles(cx, player.y + player.h - 6, 16, tier === 2 ? '#ffe46d' : '#6cf0ff', 240, 4.5, 280, 'spark');
+  } else {
+    spawnParticles(cx, cy, 6, '#f6d57a', 140, 3, 180);
+  }
+
+  // Hit enemies in reach
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
+    if (dist(cx, cy, ex, ey) < reach + Math.max(e.w, e.h) * 0.42) {
+      damageEnemy(e, dmg, player.facing * (tier >= 1 ? 300 : 180), -180, true);
+    }
+  }
+
+  // Reflect enemy projectiles!
+  for (const p of projectiles) {
+    if (p.owner === 'enemy' && dist(cx, cy, p.x, p.y) < reach + 18) {
+      p.owner = 'player';
+      p.vx = -p.vx * 1.45;
+      p.vy = -p.vy * 1.25 - 40;
+      p.dmg = 4;
+      p.tier = 2;
+      p.life = 1.6;
+      spawnParticles(p.x, p.y, 10, '#6cf0ff', 220, 4, 80);
+      addFloatText(p.x, p.y - 16, 'DEFLECT!', '#6cf0ff', 13);
+      sfx.switchOn();
+    }
+  }
+
+  // Hit bell switches
+  for (const sw of switches) {
+    if (!sw.on && dist(cx, cy, sw.x, sw.y) < reach + 24) activateSwitch(sw);
+  }
+
+  // Knock push-blocks
+  for (const b of pushBlocks) {
+    const bx = b.x + b.w / 2, by = b.y + b.h / 2;
+    if (dist(cx, cy, bx, by) < reach + 26) {
+      b.vx = player.facing * (tier >= 1 ? 300 : 185);
+      spawnParticles(bx, by, 8, '#f6d57a', 140, 3, 200);
+      sfx.hit(true);
+    }
+  }
+
+  // Break cracked rune walls!
+  for (const g of gates) {
+    if (g.breakable && !g.open) {
+      const gx = g.x + g.w / 2, gy = g.y + g.h / 2;
+      if (dist(cx, cy, gx, gy) < reach + 42) {
+        damageWall(g, tier >= 1 ? 2 : 1);
+      }
+    }
+  }
+}
+
+function findBestAnchor() {
+  const cx = player.x + player.w / 2;
+  const cy = player.y + 18;
+  const maxRange = player.grappleTier === 2 ? 320 : 265;
+  let best = null, bestScore = Infinity;
+  for (const a of grappleAnchors) {
+    const d = dist(cx, cy, a.x, a.y);
+    if (d > maxRange || d < 32) continue;
+    const forwardBonus = ((a.x - cx) * player.facing >= -25) ? 0.72 : 1.15;
+    const score = d * forwardBonus;
+    if (score < bestScore) { bestScore = score; best = a; }
+  }
+  return best;
+}
+
+function tryGrapple() {
+  if (player.grappleTier === 0) {
+    addFloatText(player.x + player.w / 2, player.y - 16, `Need ${3 - player.gears} more Gear(s)`, '#ffd778', 12);
+    return;
+  }
+  if (player.grappleActive) {
+    releaseGrapple(true);
+    return;
+  }
+  if (player.grappleCd > 0) return;
+  const a = findBestAnchor();
+  if (!a) return;
+  player.grappleActive = true;
+  player.grappleAnchor = a;
+  player.grappleLen = dist(player.x + player.w / 2, player.y + 18, a.x, a.y);
+  player.jumpsLeft = 2;
+  sfx.grapple();
+  spawnParticles(a.x, a.y, 10, player.grappleTier === 2 ? '#57f0ff' : '#ffd875', 180, 3.5, 60);
+}
+
+function releaseGrapple(boost = false) {
+  if (!player.grappleActive) return;
+  player.grappleActive = false;
+  player.grappleAnchor = null;
+  player.grappleCd = 0.16;
+  if (boost) {
+    player.vy = Math.min(player.vy, player.grappleTier === 2 ? -590 : -510);
+    player.vx += player.facing * (player.grappleTier === 2 ? 120 : 60);
+    player.wingFlare = 0.4;
+    sfx.jump(true);
+  }
+}
+
+function triggerSuperMove() {
+  if (player.coins < SUPER_COST) {
+    addFloatText(player.x + player.w / 2, player.y - 16, `Need ${SUPER_COST - player.coins} more Coins!`, '#ffe278', 13);
+    return;
+  }
+  player.coins -= SUPER_COST;
+  stats.supersUsed++;
+  hitstop = 0.12;
+  screenShake = 20;
+  superFlash = 0.55;
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+  superWave = { x: cx, y: cy, r: 24, maxR: Math.max(W, H) * 0.92, t: 0, maxT: 0.68 };
+  sfx.superMove();
+
+  spawnParticles(cx, cy, 48, '#ffe675', 460, 6, 80, 'spark');
+  spawnParticles(cx, cy, 28, '#57f0ff', 380, 5, 40, 'circle');
+  addFloatText(cx, cy - 42, 'CLOCKWORK CATACLYSM!', '#fff0a6', 20);
+
+  // Cancel all enemy projectiles into shimmering gold sparks
+  for (const p of projectiles) {
+    if (p.owner === 'enemy') {
+      spawnParticles(p.x, p.y, 7, '#ffe675', 140, 3, 60);
+      p.life = 0;
+    }
+  }
+
+  // Hit every visible enemy on screen!
+  const viewL = camX - 90, viewR = camX + W + 90;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
+    if (ex >= viewL && ex <= viewR) {
+      const dmg = e.type === 'boss' ? 12 : 16;
+      damageEnemy(e, dmg, (ex >= cx ? 1 : -1) * 320, -240, true);
+    }
+  }
+  updateHUD();
+}
+
+function repairHeart() {
+  if (player.hp >= player.maxHp || player.coins < REPAIR_COST) return;
+  player.coins -= REPAIR_COST;
+  player.hp = Math.min(player.maxHp, player.hp + 1);
+  sfx.core();
+  spawnParticles(player.x + player.w / 2, player.y + 18, 18, '#ff7388', 180, 4, 80);
+  addFloatText(player.x + player.w / 2, player.y - 18, '+1 HEART', '#ff8b9c', 15);
+  updateHUD();
+}
+
+// =====================================================================
+//  9. INTERACTION HELPERS
+// =====================================================================
+function activateSwitch(sw) {
+  if (sw.on) return;
+  sw.on = true;
+  sfx.switchOn();
+  spawnParticles(sw.x, sw.y, 16, '#57f0ff', 200, 4, 80);
+  addFloatText(sw.x, sw.y - 20, 'RUNE LIT!', '#57f0ff', 13);
+  checkGate(sw.gateId);
+}
+
+function checkGate(gateId) {
+  const g = gates.find(gt => gt.id === gateId);
+  if (!g || g.open || g.breakable) return;
+  const allOn = g.req.every(id => {
+    const sw = switches.find(s => s.id === id);
+    if (sw) return sw.on;
+    const pp = pressurePlates.find(p => p.id === id);
+    if (pp) return pp.on;
+    return false;
+  });
+  if (allOn) {
+    g.open = true;
+    screenShake = Math.max(screenShake, 7);
+    sfx.upgrade();
+    spawnParticles(g.x + g.w / 2, g.y + g.h / 2, 24, '#57f0ff', 200, 4, 160);
+    showToast('Ancient Rune Gate Opened!');
+  }
+}
+
+function damageWall(g, dmg) {
+  g.hp -= dmg;
+  sfx.hit(true);
+  screenShake = Math.max(screenShake, 6);
+  spawnParticles(g.x + g.w / 2, g.y + g.h / 2, 12, '#c8b391', 220, 5, 420);
+  if (g.hp <= 0) {
+    g.open = true;
+    sfx.enemyDown();
+    spawnParticles(g.x + g.w / 2, g.y + g.h / 2, 32, '#d9c4a0', 300, 6, 480);
+    showToast('Secret Ruin Wall Shattered!');
+  }
+}
+
+function damageEnemy(e, dmg, kx = 0, ky = 0, heavy = false) {
+  if (e.dead) return;
+  e.hp -= dmg;
+  e.hurtFlash = 0.16;
+  hitstop = Math.max(hitstop, heavy ? 0.045 : 0.02);
+  screenShake = Math.max(screenShake, heavy ? 6 : 2.5);
+  sfx.hit(heavy);
+  const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
+  spawnParticles(ex, ey, heavy ? 12 : 6, '#ffcf6b', 180, 4, 260, 'spark');
+  addFloatText(ex, e.y - 6, `-${dmg}`, heavy ? '#ffe775' : '#fff4d4', heavy ? 15 : 13);
+
+  if (e.type === 'beetle') {
+    e.vx = kx * 0.7;
+    e.vy = ky * 0.55;
+  } else if (e.type === 'sentinel') {
+    e.x += Math.sign(kx) * 12;
+  } else if (e.type === 'golem') {
+    e.vx += kx * 0.12;
+  }
+
+  if (e.hp <= 0) {
+    e.dead = true;
+    stats.kills++;
+    const pts = e.type === 'boss' ? 1500 : e.type === 'golem' ? 280 : e.type === 'sentinel' ? 160 : 100;
+    stats.score += pts;
+    sfx.enemyDown();
+    spawnParticles(ex, ey, e.type === 'boss' ? 60 : 24, '#ffd470', e.type === 'boss' ? 380 : 260, 5.5, 360, 'spark');
+    spawnParticles(ex, ey, e.type === 'boss' ? 30 : 12, '#9a8c76', 220, 6, 480);
+    spawnShockRing(ex, ey, e.type === 'boss' ? 180 : 68, '#ffba52', e.type === 'boss' ? 8 : 4);
+
+    // Drop a couple coins for tactile reward (no infinite loop exploit!)
+    const coinDrop = e.type === 'boss' ? 10 : e.type === 'golem' ? 4 : e.type === 'sentinel' ? 3 : 2;
+    for (let i = 0; i < coinDrop; i++) {
+      const ang = rand(-2.4, -0.75);
+      collectibles.push({
+        type: 'coin',
+        x: ex + Math.cos(ang) * rand(10, 38),
+        y: ey - 10,
+        baseY: Math.min(ey + 6, (e.groundY || ey + 28) - 18),
+        phase: Math.random() * 6.28,
+        got: false,
+        vx: Math.cos(ang) * rand(90, 180),
+        vy: Math.sin(ang) * rand(140, 260),
+        dynamic: true
+      });
+    }
+
+    if (e.type === 'boss') {
+      document.getElementById('bossBarWrap').classList.remove('active');
+      sfx.victory();
+      setTimeout(() => {
+        if (gameState === 'playing') triggerVictory();
+      }, 1100);
+    }
+  }
+}
+
+function hurtPlayer(fromX, dmg = 1) {
+  if (player.invuln > 0 || gameState !== 'playing') return;
+  player.hp -= dmg;
+  stats.damageTaken += dmg;
+  player.invuln = 1.25;
+  player.vy = -340;
+  player.vx = (player.x + player.w / 2 >= fromX ? 1 : -1) * 260;
+  releaseGrapple(false);
+  screenShake = Math.max(screenShake, 12);
+  sfx.hurt();
+  spawnParticles(player.x + player.w / 2, player.y + 20, 16, '#ff687c', 220, 4, 240);
+  if (player.hp <= 0) {
+    player.hp = 0;
+    triggerGameOver();
+  }
+  updateHUD();
+}
+
+// =====================================================================
+//  10. MAIN SIMULATION UPDATE
+// =====================================================================
+function getSolidPlatforms() {
+  const list = platforms.slice();
+  for (const c of crumbleBlocks) {
+    if (c.state !== 'gone') list.push({ x: c.x, y: c.y, w: c.w, h: c.h, style: 'crumble', ref: c });
+  }
+  for (const m of movingPlatforms) {
+    list.push({ x: m.x, y: m.y, w: m.w, h: m.h, style: 'moving', ref: m });
+  }
+  for (const g of gates) {
+    if (!g.open) list.push({ x: g.x, y: g.curY, w: g.w, h: g.h, style: g.breakable ? 'wall' : 'gate', ref: g });
+  }
+  return list;
+}
+
+function update(dt) {
+  worldTime += dt;
+
+  // Clouds always drift (even on title screen for living world!)
+  for (const cl of bgClouds) {
+    cl.x -= cl.speed * dt;
+    if (cl.x + cl.w < -120) cl.x = 2200 + Math.random() * 200;
+  }
+
+  if (gameState === 'title') {
+    // Living title backdrop centered cleanly between title header & PLAY button
+    player.animT += dt;
+    updateScarf(dt);
+    camX = clamp(player.x - W * 0.24, 0, Math.max(0, WORLD_WIDTH - W));
+    camY = 470 - H * 0.56;
+    return;
+  }
+
+  if (gameState !== 'playing') return;
+
+  playTime += dt;
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) document.getElementById('toast').classList.remove('show');
+  }
+  if (superFlash > 0) superFlash = Math.max(0, superFlash - dt);
+  if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 36);
+  if (superWave) {
+    superWave.t += dt;
+    superWave.r = lerp(24, superWave.maxR, 1 - Math.pow(1 - clamp(superWave.t / superWave.maxT, 0, 1), 3));
+    if (superWave.t >= superWave.maxT) superWave = null;
+  }
+
+  if (hitstop > 0) {
+    hitstop -= dt;
+    return;
+  }
+
+  // Update moving platforms
+  for (const m of movingPlatforms) {
+    const ox = m.x, oy = m.y;
+    m.t += dt * m.spd;
+    const s = 0.5 - 0.5 * Math.cos(m.t * Math.PI);
+    m.x = lerp(m.x1, m.x2, s);
+    m.y = lerp(m.y1, m.y2, s);
+    m.dx = m.x - ox;
+    m.dy = m.y - oy;
+  }
+
+  // Update crumbling blocks
+  for (const c of crumbleBlocks) {
+    if (c.state === 'shaking') {
+      c.timer -= dt;
+      if (Math.random() < 0.35) spawnParticles(c.x + rand(0, c.w), c.y + c.h, 1, '#c4b191', 50, 3, 300);
+      if (c.timer <= 0) { c.state = 'gone'; c.timer = 2.6; spawnParticles(c.x + c.w / 2, c.y + c.h / 2, 12, '#b9a684', 150, 4, 420); }
+    } else if (c.state === 'gone') {
+      c.timer -= dt;
+      if (c.timer <= 0) c.state = 'idle';
+    }
+  }
+
+  // Update gates sliding
+  for (const g of gates) {
+    if (!g.breakable) {
+      const target = g.open ? g.openY : g.closedY;
+      g.curY = lerp(g.curY, target, Math.min(1, dt * 8));
+    }
+  }
+
+  const solids = getSolidPlatforms();
+  updatePlayer(dt, solids);
+  updatePushBlocks(dt, solids);
+  updateCollectibles(dt);
+  updateEnemies(dt);
+  updateProjectiles(dt, solids);
+  updateParticles(dt);
+  updateFloatTexts(dt);
+  updateCheckpoints();
+  updateScarf(dt);
+  updateCamera(dt);
+  updateHUD();
+}
+
+function updatePlayer(dt, solids) {
+  player.animT += dt;
+  if (player.invuln > 0) player.invuln -= dt;
+  if (player.slingCd > 0) player.slingCd -= dt;
+  if (player.hammerCd > 0) player.hammerCd -= dt;
+  if (player.hammerAnim > 0) player.hammerAnim -= dt;
+  if (player.grappleCd > 0) player.grappleCd -= dt;
+  if (player.wingFlare > 0) player.wingFlare -= dt;
+  if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 6);
+
+  player.squashX = lerp(player.squashX, 1, Math.min(1, dt * 14));
+  player.squashY = lerp(player.squashY, 1, Math.min(1, dt * 14));
+
+  const moveL = keys['KeyA'] || keys['ArrowLeft'];
+  const moveR = keys['KeyD'] || keys['ArrowRight'];
+  const inputX = (moveR ? 1 : 0) - (moveL ? 1 : 0);
+  if (inputX !== 0 && !player.grappleActive) player.facing = inputX;
+
+  const jumpPressed = justPressed['Space'] || justPressed['KeyW'] || justPressed['ArrowUp'];
+  const jumpHeld = keys['Space'] || keys['KeyW'] || keys['ArrowUp'];
+  if (jumpPressed) player.jumpBuf = 0.13;
+  else if (player.jumpBuf > 0) player.jumpBuf -= dt;
+
+  // Actions
+  if (justPressed['KeyJ'] || justPressed['KeyZ'] || mouse.leftJust || (mouse.down && player.slingCd <= 0)) fireSlingshot();
+  if (justPressed['KeyF'] || justPressed['KeyK'] || justPressed['KeyX'] || justPressed['ShiftLeft']) swingHammer();
+  if (justPressed['KeyE'] || justPressed['KeyL'] || justPressed['KeyC'] || mouse.rightJust) tryGrapple();
+  if (justPressed['KeyQ']) triggerSuperMove();
+  if (justPressed['KeyH']) repairHeart();
+
+  // Grapple Physics!
+  if (player.grappleActive && player.grappleAnchor) {
+    const ax = player.grappleAnchor.x, ay = player.grappleAnchor.y;
+    const cx = player.x + player.w / 2, cy = player.y + 18;
+    const dx = ax - cx, dy = ay - cy;
+    const d = Math.hypot(dx, dy) || 1;
+    const pull = player.grappleTier === 2 ? 1750 : 1400;
+    player.vx += (dx / d) * pull * dt;
+    player.vy += (dy / d) * pull * dt + GRAVITY * 0.25 * dt;
+    player.vx += inputX * 360 * dt;
+    player.vx *= 0.985;
+    player.vy *= 0.985;
+    if (d < 52 || player.jumpBuf > 0) {
+      player.jumpBuf = 0;
+      releaseGrapple(true);
+    }
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    if (Math.random() < 0.35) spawnParticles(cx, cy, 1, player.grappleTier === 2 ? '#57f0ff' : '#ffd875', 60, 2.5, 40);
+    return;
+  }
+
+  // Standard responsive movement
+  const maxSpd = 295 + (player.backpackTier >= 3 ? 28 : 0);
+  const accel = player.onGround ? 2350 : 1550;
+  if (inputX !== 0) {
+    player.vx += inputX * accel * dt;
+    player.vx = clamp(player.vx, -maxSpd, maxSpd);
+  } else {
+    const fric = player.onGround ? 2200 : 650;
+    if (Math.abs(player.vx) <= fric * dt) player.vx = 0;
+    else player.vx -= Math.sign(player.vx) * fric * dt;
+  }
+
+  // Coyote time
+  if (player.onGround) { player.coyote = 0.12; player.jumpsLeft = 2; }
+  else if (player.coyote > 0) player.coyote -= dt;
+
+  // Jump & Double Jump (brass steam-wing puff!)
+  if (player.jumpBuf > 0) {
+    if (player.coyote > 0) {
+      player.vy = -575;
+      player.onGround = false;
+      player.coyote = 0;
+      player.jumpBuf = 0;
+      player.jumpsLeft = 1;
+      player.squashX = 0.78; player.squashY = 1.24;
+      sfx.jump(false);
+      spawnParticles(player.x + player.w / 2, player.y + player.h, 6, '#e8dcc6', 90, 3, 180);
+    } else if (player.jumpsLeft > 0) {
+      player.vy = -530;
+      player.jumpsLeft--;
+      player.jumpBuf = 0;
+      player.wingFlare = 0.45;
+      player.squashX = 0.8; player.squashY = 1.22;
+      sfx.jump(true);
+      spawnParticles(player.x + player.w / 2, player.y + player.h - 4, 12, '#eef8ff', 130, 4, 40);
+      if (player.backpackTier >= 2) spawnParticles(player.x + player.w / 2, player.y + 32, 7, '#57f0ff', 110, 3, 20);
+    }
+  }
+
+  // Variable jump height cut
+  if (!jumpHeld && player.vy < -220) {
+    player.vy += GRAVITY * 1.45 * dt;
+  }
+
+  // Gravity
+  player.vy = Math.min(player.vy + GRAVITY * dt, 900);
+
+  // Horizontal move + collide
+  player.x = clamp(player.x + player.vx * dt, 20, WORLD_WIDTH - player.w - 20);
+  for (const p of solids) {
+    if (rectsOverlap(player, p)) {
+      if (player.vx > 0) { player.x = p.x - player.w; player.vx = 0; }
+      else if (player.vx < 0) { player.x = p.x + p.w; player.vx = 0; }
+    }
+  }
+
+  // Push blocks smoothly when walking into them
+  for (const b of pushBlocks) {
+    if (rectsOverlap(player, b)) {
+      if (player.x + player.w / 2 < b.x + b.w / 2) {
+        player.x = b.x - player.w;
+        b.vx = Math.max(b.vx, 125);
+      } else {
+        player.x = b.x + b.w;
+        b.vx = Math.min(b.vx, -125);
+      }
+    }
+  }
+
+  // Vertical move + collide
+  const wasOnGround = player.onGround;
+  player.onGround = false;
+  player.y += player.vy * dt;
+  for (const p of solids) {
+    if (rectsOverlap(player, p)) {
+      if (player.vy >= 0) {
+        player.y = p.y - player.h;
+        if (!wasOnGround && player.vy > 240) {
+          player.squashX = 1.24; player.squashY = 0.78;
+          spawnParticles(player.x + player.w / 2, player.y + player.h, 5, '#d8cab0', 80, 2.5, 220);
+        }
+        player.vy = 0;
+        player.onGround = true;
+        if (p.style === 'crumble' && p.ref.state === 'idle') {
+          p.ref.state = 'shaking';
+          p.ref.timer = 0.58;
+        }
+        if (p.style === 'moving') {
+          player.x += p.ref.dx;
+          player.y += p.ref.dy;
+        }
+      } else {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  }
+
+  // Steam Geyser Vents
+  for (const v of steamVents) {
+    const colBox = { x: v.x, y: v.y - 95, w: v.w, h: 105 };
+    if (rectsOverlap(player, colBox)) {
+      player.vy = Math.min(player.vy, v.power);
+      player.jumpsLeft = 2;
+      player.wingFlare = 0.35;
+      if (Math.random() < 0.25) sfx.steam();
+      spawnParticles(v.x + v.w / 2, v.y, 2, '#eef9ff', 140, 5, -180);
+    }
+  }
+
+  // Periodic exhaust steam puff from backpack (scales with tier!)
+  if (player.backpackTier >= 1 && Math.random() < dt * (2.5 + player.backpackTier * 1.4)) {
+    const bx = player.x + player.w / 2 - player.facing * 15;
+    particles.push({
+      x: bx, y: player.y + 8,
+      vx: -player.facing * rand(14, 38), vy: rand(-48, -22),
+      life: 0.45, maxLife: 0.45,
+      color: player.backpackTier >= 3 ? '#fff3c4' : '#e8eff5',
+      size: rand(3, 5 + player.backpackTier * 0.6),
+      gravity: -40, shape: 'circle', rot: 0, vrot: 0
+    });
+  }
+
+  // Void rescue (steam balloon gently returns you to checkpoint, costs 1 heart)
+  if (player.y > VOID_Y) {
+    player.hp -= 1;
+    stats.damageTaken += 1;
+    sfx.hurt();
+    if (player.hp <= 0) {
+      player.hp = 0;
+      triggerGameOver();
+    } else {
+      player.x = activeCheckpoint.x;
+      player.y = activeCheckpoint.y - player.h - 10;
+      player.vx = 0; player.vy = 0;
+      player.invuln = 1.6;
+      releaseGrapple(false);
+      showToast('Steam Balloon Rescue!');
+      spawnParticles(player.x + player.w / 2, player.y + 20, 18, '#f5ebd4', 180, 5, 40);
+    }
+    updateHUD();
+  }
+}
+
+function updatePushBlocks(dt) {
+  for (const b of pushBlocks) {
+    b.x = clamp(b.x + b.vx * dt, b.minX, b.maxX);
+    b.vx *= Math.pow(0.008, dt);
+    if (Math.abs(b.vx) < 4) b.vx = 0;
+  }
+  for (const pp of pressurePlates) {
+    let pressed = false;
+    for (const b of pushBlocks) {
+      if (b.x + b.w > pp.x + 8 && b.x < pp.x + pp.w - 8 && Math.abs((b.y + b.h) - (pp.y + pp.h)) < 16) {
+        pressed = true;
+      }
+    }
+    if (pressed && !pp.on) {
+      pp.on = true;
+      sfx.switchOn();
+      spawnParticles(pp.x + pp.w / 2, pp.y, 16, '#57f0ff', 170, 4, 80);
+      checkGate(pp.gateId);
+    }
+  }
+}
+
+function updateCollectibles(dt) {
+  const px = player.x + player.w / 2, py = player.y + player.h / 2;
+  const magnetR = 52 + player.backpackTier * 10;
+  for (const c of collectibles) {
+    if (c.got) continue;
+    c.phase += dt * 3.4;
+    if (c.dynamic) {
+      c.vy += 820 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      if (c.y >= c.baseY) {
+        c.y = c.baseY;
+        c.vy *= -0.45;
+        c.vx *= 0.68;
+        if (Math.abs(c.vy) < 25) c.dynamic = false;
+      }
+    } else {
+      c.y = c.baseY + Math.sin(c.phase) * 5.5;
+    }
+    const d = dist(px, py, c.x, c.y);
+    if (c.type === 'coin' && d < magnetR) {
+      c.x = lerp(c.x, px, dt * 11);
+      c.baseY = lerp(c.baseY, py, dt * 11);
+      c.y = c.baseY;
+    }
+    if (d < 30) {
+      c.got = true;
+      if (c.type === 'coin') {
+        player.coins++;
+        stats.coinsTotal++;
+        stats.score += 20;
+        sfx.coin();
+        spawnParticles(c.x, c.y, 6, '#ffe575', 110, 3, 100);
+      } else if (c.type === 'gear') {
+        player.gears++;
+        stats.score += 100;
+        sfx.gear();
+        spawnParticles(c.x, c.y, 14, '#ffb954', 170, 4, 150, 'spark');
+        addFloatText(c.x, c.y - 14, '+1 GEAR', '#ffd470', 14);
+        checkGadgetUnlocks(false);
+      } else if (c.type === 'core') {
+        player.cores++;
+        stats.score += 150;
+        sfx.core();
+        spawnParticles(c.x, c.y, 16, '#57f0ff', 200, 4, 90);
+        addFloatText(c.x, c.y - 14, '+1 POWER CORE', '#57f0ff', 14);
+        checkGadgetUnlocks(false);
+      } else if (c.type === 'relic') {
+        player.relics++;
+        stats.score += 220;
+        sfx.relic();
+        spawnParticles(c.x, c.y, 20, '#ffcb57', 210, 4.5, 110, 'spark');
+        addFloatText(c.x, c.y - 14, '+1 ANCIENT RELIC', '#ffde7d', 15);
+        checkGadgetUnlocks(false);
+      } else if (c.type === 'gem') {
+        player.gems++;
+        stats.score += 450;
+        sfx.gem();
+        spawnParticles(c.x, c.y, 28, '#57f2a8', 260, 5, 100, 'spark');
+        spawnShockRing(c.x, c.y, 85, '#57f2a8', 5);
+        addFloatText(c.x, c.y - 20, 'RARE GEM!', '#7dffbe', 17);
+        checkGadgetUnlocks(true);
+      }
+      recalcBackpackTier();
+    }
+  }
+}
+
+function updateEnemies(dt) {
+  const px = player.x + player.w / 2, py = player.y + player.h / 2;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (e.hurtFlash > 0) e.hurtFlash -= dt;
+
+    if (e.type === 'beetle') {
+      e.keyRot += dt * (e.state === 'charge' ? 18 : e.state === 'windup' ? 12 : 5);
+      e.legT += dt * (e.state === 'charge' ? 20 : 10);
+      const d = dist(px, py, e.x + e.w / 2, e.y + e.h / 2);
+      if (e.state === 'patrol') {
+        e.vx = lerp(e.vx, e.dir * 68, dt * 6);
+        e.x += e.vx * dt;
+        if (e.x <= e.minX) { e.x = e.minX; e.dir = 1; }
+        if (e.x + e.w >= e.maxX) { e.x = e.maxX - e.w; e.dir = -1; }
+        if (d < 230 && Math.abs(py - (e.y + e.h / 2)) < 70) {
+          e.state = 'windup';
+          e.timer = 0.48;
+          e.dir = px >= e.x ? 1 : -1;
+        }
+      } else if (e.state === 'windup') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.state = 'charge';
+          e.timer = 0.65;
+          e.vx = e.dir * 270;
+        }
+      } else if (e.state === 'charge') {
+        e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX - e.w);
+        e.timer -= dt;
+        if (e.timer <= 0) { e.state = 'patrol'; e.timer = 0.6; }
+      }
+      // Stomp check!
+      if (rectsOverlap(player, e)) {
+        if (player.vy > 80 && player.y + player.h - 14 < e.y + e.h * 0.6) {
+          player.vy = -440;
+          player.jumpsLeft = 1;
+          damageEnemy(e, 2, 0, 0, false);
+        } else {
+          hurtPlayer(e.x + e.w / 2, 1);
+        }
+      }
+    }
+
+    else if (e.type === 'sentinel') {
+      e.rot += dt * (1.8 + e.charge * 5);
+      e.y = e.baseY + Math.sin(worldTime * 2.4 + e.id) * 14;
+      e.x += Math.sin(worldTime * 0.8 + e.id) * 32 * dt;
+      e.x = clamp(e.x, e.minX, e.maxX);
+      const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
+      const d = dist(px, py, ex, ey);
+      if (d < 460) {
+        e.timer -= dt;
+        if (e.timer < 0.65) e.charge = clamp(1 - e.timer / 0.65, 0, 1);
+        if (e.timer <= 0) {
+          e.charge = 0;
+          e.timer = 2.4;
+          const dx = px - ex, dy = py - ey;
+          const l = Math.hypot(dx, dy) || 1;
+          projectiles.push({
+            owner: 'enemy', x: ex, y: ey,
+            vx: (dx / l) * 285, vy: (dy / l) * 285,
+            r: 8, dmg: 1, tier: 0, pierce: 0, gravity: 0, life: 3.1, hitIds: new Set()
+          });
+          sfx.sling(1);
+        }
+      } else {
+        e.charge = 0;
+      }
+      if (rectsOverlap(player, e)) {
+        if (player.vy > 80 && player.y + player.h - 14 < ey) {
+          player.vy = -460;
+          damageEnemy(e, 2, 0, 0, false);
+        } else {
+          hurtPlayer(ex, 1);
+        }
+      }
+    }
+
+    else if (e.type === 'golem') {
+      e.stepT += dt * 4;
+      const ex = e.x + e.w / 2;
+      const d = Math.abs(px - ex);
+      if (e.state === 'patrol') {
+        e.vx = lerp(e.vx, e.dir * 42, dt * 4);
+        e.x = clamp(e.x + e.vx * dt, e.minX, e.maxX - e.w);
+        if (e.x <= e.minX) e.dir = 1;
+        if (e.x + e.w >= e.maxX) e.dir = -1;
+        if (d < 190 && Math.abs(py - (e.y + e.h / 2)) < 110) {
+          e.dir = px >= ex ? 1 : -1;
+          e.state = 'tele';
+          e.slamTele = 0.65;
+        }
+      } else if (e.state === 'tele') {
+        e.slamTele -= dt;
+        if (e.slamTele <= 0) {
+          e.state = 'recover';
+          e.timer = 1.05;
+          screenShake = Math.max(screenShake, 8);
+          sfx.hammer(1);
+          spawnShockRing(ex, e.groundY - 4, 130, '#ff7a3d', 6);
+          spawnParticles(ex, e.groundY - 6, 18, '#ff9848', 220, 4.5, 340);
+          // Shockwave damages grounded player nearby
+          if (Math.abs(px - ex) < 128 && Math.abs(player.y + player.h - e.groundY) < 28) {
+            hurtPlayer(ex, 1);
+          }
+        }
+      } else if (e.state === 'recover') {
+        e.timer -= dt;
+        if (e.timer <= 0) e.state = 'patrol';
+      }
+      if (rectsOverlap(player, e)) hurtPlayer(ex, 1);
+    }
+
+    else if (e.type === 'boss') {
+      e.orbRot += dt * 2.2;
+      const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
+      if (!e.engaged && px > 5880) {
+        e.engaged = true;
+        document.getElementById('bossBarWrap').classList.add('active');
+        showToast('Arch-Golem Hyperion Awakens!');
+      }
+      if (!e.engaged) continue;
+
+      document.getElementById('bossFill').style.width = `${clamp(e.hp / e.maxHp, 0, 1) * 100}%`;
+      e.phase = e.hp <= e.maxHp * 0.45 ? 2 : 1;
+      e.dir = px >= ex ? 1 : -1;
+
+      if (e.state === 'idle') {
+        e.stepT += dt * (e.phase === 2 ? 7 : 4.5);
+        e.x = clamp(e.x + e.dir * (e.phase === 2 ? 88 : 56) * dt, e.minX, e.maxX - e.w);
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.attackIdx = (e.attackIdx + 1) % 3;
+          if (e.attackIdx === 0) {
+            e.state = 'slamTele';
+            e.slamTele = e.phase === 2 ? 0.58 : 0.78;
+          } else {
+            e.state = 'barrage';
+            e.timer = e.phase === 2 ? 0.5 : 0.65;
+          }
+        }
+      } else if (e.state === 'slamTele') {
+        e.slamTele -= dt;
+        if (e.slamTele <= 0) {
+          screenShake = Math.max(screenShake, 14);
+          sfx.hammer(2);
+          spawnShockRing(ex, e.groundY - 4, 210, '#ff6842', 8);
+          spawnParticles(ex, e.groundY - 8, 28, '#ffa24d', 280, 5.5, 360);
+          // Send twin ground energy waves
+          for (const dir of [-1, 1]) {
+            projectiles.push({
+              owner: 'enemy', x: ex + dir * 32, y: e.groundY - 16,
+              vx: dir * (e.phase === 2 ? 320 : 250), vy: 0,
+              r: 12, dmg: 1, tier: 0, pierce: 0, gravity: 0, life: 1.8, hitIds: new Set()
+            });
+          }
+          if (Math.abs(px - ex) < 120 && Math.abs(player.y + player.h - e.groundY) < 28) hurtPlayer(ex, 1);
+          e.state = 'idle';
+          e.timer = e.phase === 2 ? 1.2 : 1.75;
+        }
+      } else if (e.state === 'barrage') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          const count = e.phase === 2 ? 5 : 3;
+          const baseAng = Math.atan2(py - (ey - 12), px - ex);
+          for (let i = 0; i < count; i++) {
+            const off = (i - (count - 1) / 2) * 0.22;
+            const a = baseAng + off;
+            projectiles.push({
+              owner: 'enemy', x: ex, y: ey - 18,
+              vx: Math.cos(a) * (e.phase === 2 ? 295 : 245),
+              vy: Math.sin(a) * (e.phase === 2 ? 295 : 245),
+              r: 9, dmg: 1, tier: 0, pierce: 0, gravity: 0, life: 3.0, hitIds: new Set()
+            });
+          }
+          sfx.sling(2);
+          e.state = 'idle';
+          e.timer = e.phase === 2 ? 1.35 : 1.9;
+        }
+      }
+
+      if (rectsOverlap(player, e)) hurtPlayer(ex, 1);
+    }
+  }
+}
+
+function updateProjectiles(dt, solids) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.life -= dt;
+    p.vy += p.gravity * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    let dead = p.life <= 0;
+
+    if (p.owner === 'player') {
+      // Hit enemies
+      for (const e of enemies) {
+        if (e.dead || p.hitIds.has(e.id)) continue;
+        if (p.x + p.r > e.x && p.x - p.r < e.x + e.w && p.y + p.r > e.y && p.y - p.r < e.y + e.h) {
+          p.hitIds.add(e.id);
+          damageEnemy(e, p.dmg, Math.sign(p.vx) * 140, -90, p.tier >= 2);
+          if (p.pierce > 0) p.pierce--;
+          else dead = true;
+        }
+      }
+      // Hit switches!
+      for (const sw of switches) {
+        if (!sw.on && dist(p.x, p.y, sw.x, sw.y) < sw.r + p.r + 6) {
+          activateSwitch(sw);
+          dead = true;
+        }
+      }
+      // Hit breakable wall
+      for (const g of gates) {
+        if (g.breakable && !g.open && p.x + p.r > g.x && p.x - p.r < g.x + g.w && p.y + p.r > g.curY && p.y - p.r < g.curY + g.h) {
+          damageWall(g, p.tier >= 1 ? 1 : 0.5);
+          dead = true;
+        }
+      }
+      if (p.tier >= 1 && Math.random() < 0.65) {
+        spawnParticles(p.x, p.y, 1, p.tier === 2 ? '#ffe675' : '#57f0ff', 40, 2.5, 0);
+      }
+    } else {
+      if (p.x + p.r > player.x && p.x - p.r < player.x + player.w && p.y + p.r > player.y && p.y - p.r < player.y + player.h) {
+        hurtPlayer(p.x, p.dmg);
+        dead = true;
+      }
+    }
+
+    // Solid terrain collision
+    if (!dead) {
+      for (const s of solids) {
+        if (p.x + p.r > s.x && p.x - p.r < s.x + s.w && p.y + p.r > s.y && p.y - p.r < s.y + s.h) {
+          spawnParticles(p.x, p.y, 5, p.tier >= 1 ? '#57f0ff' : '#d8c5a2', 110, 2.5, 160);
+          dead = true;
+          break;
+        }
+      }
+    }
+
+    if (dead) projectiles.splice(i, 1);
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    if (p.shape === 'ring') {
+      p.size = lerp(12, p.maxR, 1 - p.life / p.maxLife);
+    } else {
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+    }
+  }
+}
+
+function updateFloatTexts(dt) {
+  for (let i = floatTexts.length - 1; i >= 0; i--) {
+    const f = floatTexts[i];
+    f.life -= dt;
+    f.y += f.vy * dt;
+    f.vy *= 0.94;
+    if (f.life <= 0) floatTexts.splice(i, 1);
+  }
+}
+
+function updateCheckpoints() {
+  for (const cp of checkpoints) {
+    if (!cp.activated && Math.abs(player.x - cp.x) < 42 && Math.abs((player.y + player.h) - cp.y) < 54) {
+      cp.activated = true;
+      activeCheckpoint = { x: cp.x, y: cp.y - player.h };
+      sfx.switchOn();
+      spawnParticles(cp.x, cp.y - 36, 20, '#ffe575', 180, 4, 40);
+      addFloatText(cp.x, cp.y - 68, 'CHECKPOINT LIT', '#ffe999', 13);
+    }
+  }
+}
+
+function updateScarf(dt) {
+  if (player.scarf.length === 0) initScarf();
+  const anchorX = player.x + player.w / 2 - player.facing * 5;
+  const anchorY = player.y + 18;
+  player.scarf[0].x = anchorX;
+  player.scarf[0].y = anchorY;
+  for (let i = 1; i < player.scarf.length; i++) {
+    const prev = player.scarf[i - 1];
+    const cur = player.scarf[i];
+    cur.x += (-player.facing * 55 + Math.sin(worldTime * 9 + i) * 32) * dt;
+    cur.y += (Math.cos(worldTime * 7 + i * 1.1) * 20 + 25) * dt;
+    const dx = cur.x - prev.x, dy = cur.y - prev.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const segLen = 5.5;
+    if (d > segLen) {
+      cur.x = prev.x + (dx / d) * segLen;
+      cur.y = prev.y + (dy / d) * segLen;
+    }
+  }
+}
+
+function updateCamera(dt) {
+  const lookAhead = player.facing * 95;
+  const targetX = clamp(player.x + player.w / 2 + lookAhead - W * 0.44, 0, Math.max(0, WORLD_WIDTH - W));
+  const targetY = clamp(player.y - H * 0.56, -120, Math.max(0, 760 - H));
+  camX = lerp(camX, targetX, Math.min(1, dt * 6.5));
+  camY = lerp(camY, targetY, Math.min(1, dt * 5.2));
+
+  const newZone = player.x < 2240 ? 0 : player.x < 4540 ? 1 : 2;
+  if (newZone !== zoneCurrent) {
+    zoneCurrent = newZone;
+    const names = ['Sunlit Outskirts', 'Clockwork Aqueducts', 'The Sky Citadel'];
+    showToast(`Entering · ${names[newZone]}`);
+  }
+}
+
+// =====================================================================
+//  11. RENDERER — Golden-Hour Steampunk & Ancient Ruins Art
+// =====================================================================
+function render() {
+  // Sky gradient shifts warmly from sunlit cerulean -> apricot aqueducts -> sunset citadel!
+  const zoneBlend = clamp(camX / 4800, 0, 1);
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  if (zoneBlend < 0.55) {
+    skyGrad.addColorStop(0, '#2c6f9c');
+    skyGrad.addColorStop(0.5, '#6cb4c8');
+    skyGrad.addColorStop(0.84, '#f2cfa0');
+    skyGrad.addColorStop(1, '#e6a66e');
+  } else {
+    skyGrad.addColorStop(0, '#2a416b');
+    skyGrad.addColorStop(0.46, '#7a6f8c');
+    skyGrad.addColorStop(0.8, '#e89d6b');
+    skyGrad.addColorStop(1, '#f4c67d');
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Soft radiant sun & god-rays
+  const sunX = W * 0.72 - camX * 0.03;
+  const sunY = H * 0.22;
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 260);
+  sunGrad.addColorStop(0, 'rgba(255, 248, 210, 0.92)');
+  sunGrad.addColorStop(0.18, 'rgba(255, 224, 148, 0.48)');
+  sunGrad.addColorStop(1, 'rgba(255, 210, 120, 0)');
+  ctx.fillStyle = sunGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Diagonal light shafts
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = '#fff5cf';
+  for (let i = 0; i < 4; i++) {
+    const rx = (i * 380 - camX * 0.05) % (W + 500) - 100;
+    ctx.beginPath();
+    ctx.moveTo(rx, 0);
+    ctx.lineTo(rx + 120, 0);
+    ctx.lineTo(rx - 140, H);
+    ctx.lineTo(rx - 260, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Far parallax clouds
+  drawClouds(0);
+  // Distant floating spire islands & giant sky-windmills
+  drawBgIslands();
+  // Mid clouds
+  drawClouds(1);
+
+  // Apply world camera + shake
+  ctx.save();
+  const sx = screenShake > 0 ? rand(-screenShake, screenShake) : 0;
+  const sy = screenShake > 0 ? rand(-screenShake, screenShake) : 0;
+  ctx.translate(-Math.round(camX - sx), -Math.round(camY - sy));
+
+  // Ambient floating golden spores
+  for (const m of bgMotes) {
+    const mx = m.x + Math.sin(worldTime * 0.6 + m.phase) * 20;
+    const my = m.y + Math.cos(worldTime * 0.45 + m.phase) * 12;
+    if (mx < camX - 20 || mx > camX + W + 20) continue;
+    ctx.fillStyle = m.gold ? 'rgba(255, 232, 150, 0.42)' : 'rgba(130, 245, 255, 0.36)';
+    ctx.beginPath();
+    ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draw glowing rune connection wires (puzzle cause & effect!)
+  drawRuneWires();
+
+  // Background temple props (arches, pillars, windmills, beacons)
+  drawDecorProps();
+
+  // Solid & special platforms
+  for (const p of platforms) drawPlatform(p);
+  for (const c of crumbleBlocks) drawCrumble(c);
+  for (const m of movingPlatforms) drawMovingPlat(m);
+  for (const g of gates) drawGate(g);
+  for (const v of steamVents) drawSteamVent(v);
+  for (const pp of pressurePlates) drawPressurePlate(pp);
+  for (const b of pushBlocks) drawPushBlock(b);
+  for (const sw of switches) drawSwitch(sw);
+  for (const a of grappleAnchors) drawGrappleAnchor(a);
+
+  // Collectibles
+  for (const c of collectibles) if (!c.got) drawCollectible(c);
+
+  // Enemies & Boss
+  for (const e of enemies) if (!e.dead) drawEnemy(e);
+
+  // Grapple line when active (or diegetic targeting reticle when in range!)
+  drawGrappleLines();
+
+  // Player & Evolving Clockwork Backpack!
+  drawPlayer();
+
+  // Projectiles
+  for (const p of projectiles) drawProjectile(p);
+
+  // Particles
+  drawParticles();
+
+  // Super Move Expanding Clockwork Ring!
+  if (superWave) drawSuperWave(superWave);
+
+  // Floating combat/pickup texts
+  for (const f of floatTexts) {
+    const a = clamp(f.life / f.maxLife, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = `800 ${f.size}px "Trebuchet MS", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(20, 14, 8, 0.85)';
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  // Super move golden flash
+  if (superFlash > 0) {
+    ctx.fillStyle = `rgba(255, 240, 170, ${superFlash * 0.55})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Soft warm bottom cloud sea below floating islands
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 240, 212, 0.36)';
+  for (let i = 0; i < 12; i++) {
+    const bx = ((i * 220 - camX * 0.12 - worldTime * 9) % (W + 420) + (W + 420)) % (W + 420) - 210;
+    const by = H - 24 + Math.sin(i * 1.7 + worldTime * 0.35) * 10;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 145, 58, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  const mist = ctx.createLinearGradient(0, H - 120, 0, H);
+  mist.addColorStop(0, 'rgba(248, 224, 184, 0)');
+  mist.addColorStop(1, 'rgba(255, 236, 200, 0.42)');
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, H - 120, W, 120);
+}
+
+function drawClouds(layer) {
+  ctx.save();
+  ctx.globalAlpha = layer === 0 ? 0.28 : 0.42;
+  ctx.fillStyle = layer === 0 ? '#fff6e4' : '#ffeed0';
+  for (const cl of bgClouds) {
+    if (cl.layer !== layer) continue;
+    const parallax = layer === 0 ? 0.08 : 0.16;
+    const x = ((cl.x - camX * parallax) % (W + 520) + (W + 520)) % (W + 520) - 260;
+    const y = cl.y - camY * (parallax * 0.4);
+    const hw = cl.w * 0.48;
+    const hh = cl.h * 0.46;
+    ctx.beginPath();
+    ctx.moveTo(x - hw, y + hh * 0.38);
+    ctx.quadraticCurveTo(x - hw * 1.05, y - hh * 0.22, x - hw * 0.56, y - hh * 0.28);
+    ctx.quadraticCurveTo(x - hw * 0.36, y - hh * 0.92, x + hw * 0.04, y - hh * 0.62);
+    ctx.quadraticCurveTo(x + hw * 0.44, y - hh * 1.02, x + hw * 0.66, y - hh * 0.28);
+    ctx.quadraticCurveTo(x + hw * 1.08, y - hh * 0.20, x + hw, y + hh * 0.38);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBgIslands() {
+  for (const isl of bgIslands) {
+    const x = isl.x - camX * isl.depth;
+    const y = isl.y - camY * (isl.depth * 0.45) + Math.sin(worldTime * 0.4 + isl.rot) * 6;
+    if (x + isl.w < -100 || x - isl.w > W + 100) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.28 + isl.depth * 0.7;
+    const col = isl.depth < 0.22 ? '#597485' : '#4a5a63';
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x - isl.w / 2, y);
+    ctx.lineTo(x + isl.w / 2, y);
+    ctx.lineTo(x + isl.w * 0.32, y + isl.h * 0.58);
+    ctx.lineTo(x, y + isl.h);
+    ctx.lineTo(x - isl.w * 0.35, y + isl.h * 0.52);
+    ctx.closePath();
+    ctx.fill();
+
+    // Moss highlight cap
+    ctx.fillStyle = 'rgba(130, 168, 128, 0.45)';
+    ctx.fillRect(x - isl.w / 2, y - 5, isl.w, 8);
+
+    if (isl.windmill) {
+      // Distant spinning windmill tower
+      ctx.fillStyle = col;
+      ctx.fillRect(x - 10, y - 48, 20, 48);
+      ctx.save();
+      ctx.translate(x, y - 42);
+      ctx.rotate(worldTime * 0.4 + isl.rot);
+      ctx.strokeStyle = 'rgba(255, 224, 160, 0.55)';
+      ctx.lineWidth = 3;
+      for (let b = 0; b < 4; b++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(0, -34);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(245, 226, 184, 0.32)';
+        ctx.fillRect(2, -32, 9, 20);
+      }
+      ctx.restore();
+    }
+    if (isl.arch) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(x, y - 6, 26, Math.PI, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawRuneWires() {
+  for (const sw of switches) {
+    const g = gates.find(gt => gt.id === sw.gateId);
+    if (!g) continue;
+    ctx.save();
+    ctx.strokeStyle = sw.on ? 'rgba(87, 240, 255, 0.78)' : 'rgba(255, 198, 92, 0.32)';
+    ctx.lineWidth = sw.on ? 3 : 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(sw.x, sw.y);
+    ctx.lineTo(g.x + g.w / 2, sw.y);
+    ctx.lineTo(g.x + g.w / 2, g.curY + 20);
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (const pp of pressurePlates) {
+    const g = gates.find(gt => gt.id === pp.gateId);
+    if (!g) continue;
+    ctx.save();
+    ctx.strokeStyle = pp.on ? 'rgba(87, 240, 255, 0.85)' : 'rgba(255, 198, 92, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pp.x + pp.w, pp.y + 4);
+    ctx.lineTo(g.x + g.w / 2, pp.y + 4);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawDecorProps() {
+  for (const d of decorProps) {
+    if (d.x < camX - 240 || d.x > camX + W + 240) continue;
+    ctx.save();
+    if (d.type === 'arch' || d.type === 'giantArch') {
+      const sc = d.type === 'giantArch' ? 1.85 : 1;
+      ctx.translate(d.x, d.y);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = '#99886e';
+      ctx.fillRect(-38, -86, 16, 86);
+      ctx.fillRect(22, -86, 16, 86);
+      ctx.strokeStyle = '#a8967a';
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.arc(0, -82, 30, Math.PI, 0);
+      ctx.stroke();
+      // Glowing rune keystone
+      ctx.fillStyle = '#57f0ff';
+      ctx.beginPath();
+      ctx.moveTo(0, -118); ctx.lineTo(7, -108); ctx.lineTo(0, -98); ctx.lineTo(-7, -108);
+      ctx.closePath();
+      ctx.fill();
+    } else if (d.type === 'pillar') {
+      ctx.fillStyle = '#8d7d65';
+      ctx.fillRect(d.x - 13, d.y - 78, 26, 78);
+      ctx.fillStyle = '#b4a285';
+      ctx.fillRect(d.x - 17, d.y - 84, 34, 10);
+      ctx.fillStyle = '#57a368';
+      ctx.fillRect(d.x - 17, d.y - 86, 34, 4);
+    } else if (d.type === 'lantern') {
+      ctx.strokeStyle = '#5c4020';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x, d.y - 54);
+      ctx.lineTo(d.x + 14, d.y - 54);
+      ctx.stroke();
+      const glow = ctx.createRadialGradient(d.x + 14, d.y - 44, 2, d.x + 14, d.y - 44, 36);
+      glow.addColorStop(0, 'rgba(255, 224, 128, 0.85)');
+      glow.addColorStop(1, 'rgba(255, 190, 70, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(d.x + 14, d.y - 44, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff0a8';
+      ctx.fillRect(d.x + 9, d.y - 49, 10, 12);
+    } else if (d.type === 'windmill') {
+      ctx.fillStyle = '#6c5138';
+      ctx.beginPath();
+      ctx.moveTo(d.x - 18, d.y); ctx.lineTo(d.x + 18, d.y);
+      ctx.lineTo(d.x + 9, d.y - 95); ctx.lineTo(d.x - 9, d.y - 95);
+      ctx.closePath(); ctx.fill();
+      ctx.save();
+      ctx.translate(d.x, d.y - 86);
+      ctx.rotate(worldTime * 0.9);
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.strokeStyle = '#c9963c';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -52); ctx.stroke();
+        ctx.fillStyle = 'rgba(246, 231, 198, 0.85)';
+        ctx.fillRect(3, -50, 14, 32);
+      }
+      ctx.fillStyle = '#f6d57a';
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (d.type === 'beacon') {
+      const lit = checkpoints.some(cp => Math.abs(cp.x - d.x) < 35 && cp.activated);
+      ctx.fillStyle = '#5e503d';
+      ctx.fillRect(d.x - 10, d.y - 48, 20, 48);
+      ctx.fillStyle = '#c9963c';
+      ctx.fillRect(d.x - 14, d.y - 54, 28, 8);
+      ctx.fillStyle = lit ? '#63f3ff' : '#4a4a52';
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - 84);
+      ctx.lineTo(d.x + 12, d.y - 68);
+      ctx.lineTo(d.x, d.y - 54);
+      ctx.lineTo(d.x - 12, d.y - 68);
+      ctx.closePath();
+      ctx.fill();
+      if (lit) {
+        const g = ctx.createRadialGradient(d.x, d.y - 68, 2, d.x, d.y - 68, 48);
+        g.addColorStop(0, 'rgba(99,243,255,0.65)');
+        g.addColorStop(1, 'rgba(99,243,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(d.x, d.y - 68, 48, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function drawPlatform(p) {
+  if (p.x + p.w < camX - 40 || p.x > camX + W + 40) return;
+
+  // Floating tapered rock underside for large islands
+  if (p.h >= 60) {
+    ctx.save();
+    const uGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h + 54);
+    uGrad.addColorStop(0, p.style === 'citadel' ? '#706358' : '#7b6851');
+    uGrad.addColorStop(1, p.style === 'citadel' ? '#362e29' : '#3d3126');
+    ctx.fillStyle = uGrad;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y + 18);
+    ctx.lineTo(p.x + p.w, p.y + 18);
+    ctx.lineTo(p.x + p.w - 18, p.y + p.h * 0.72);
+    ctx.lineTo(p.x + p.w * 0.72, p.y + p.h + 26);
+    ctx.lineTo(p.x + p.w * 0.45, p.y + p.h + 44);
+    ctx.lineTo(p.x + p.w * 0.22, p.y + p.h + 18);
+    ctx.lineTo(p.x + 14, p.y + p.h * 0.68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Faceted rock shading for richer floating-island depth
+    ctx.fillStyle = 'rgba(255, 224, 178, 0.09)';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y + 18);
+    ctx.lineTo(p.x + p.w * 0.46, p.y + 18);
+    ctx.lineTo(p.x + p.w * 0.45, p.y + p.h + 44);
+    ctx.lineTo(p.x + p.w * 0.22, p.y + p.h + 18);
+    ctx.lineTo(p.x + 14, p.y + p.h * 0.68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Levitation crystal tucked under floating island + soft glow halo!
+    const cx = p.x + p.w * 0.48;
+    const cy = p.y + p.h + 24;
+    const crGlow = ctx.createRadialGradient(cx, cy + 4, 2, cx, cy + 4, 34);
+    crGlow.addColorStop(0, p.style === 'citadel' ? 'rgba(255,183,77,0.55)' : 'rgba(87,240,255,0.5)');
+    crGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = crGlow;
+    ctx.beginPath(); ctx.arc(cx, cy + 4, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.style === 'citadel' ? '#ffb74d' : '#57f0ff';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 20); ctx.lineTo(cx + 8, cy + 2); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx - 8, cy + 2);
+    ctx.closePath(); ctx.fill();
+
+    // Hanging vines with little leaves
+    ctx.strokeStyle = '#3f7d49';
+    ctx.lineWidth = 3;
+    for (let vx = p.x + 26; vx < p.x + p.w - 26; vx += 68) {
+      const len = 34 + (Math.floor(vx) % 36);
+      const sway = Math.sin(worldTime * 1.4 + vx * 0.05) * 4.5;
+      ctx.beginPath();
+      ctx.moveTo(vx, p.y + 20);
+      ctx.quadraticCurveTo(vx + sway, p.y + 20 + len * 0.5, vx + sway * 1.4, p.y + 20 + len);
+      ctx.stroke();
+      ctx.fillStyle = '#5ab55f';
+      ctx.beginPath(); ctx.arc(vx + sway * 0.9, p.y + 20 + len * 0.65, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Main carved stone / brass body
+  if (p.style === 'brass') {
+    const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+    g.addColorStop(0, '#e3ad4e'); g.addColorStop(1, '#7e521e');
+    ctx.fillStyle = g;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.strokeStyle = '#ffe59c'; ctx.lineWidth = 2;
+    ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+    // Rivets
+    ctx.fillStyle = '#4f3010';
+    for (let rx = p.x + 10; rx < p.x + p.w - 6; rx += 22) {
+      ctx.beginPath(); ctx.arc(rx, p.y + p.h / 2, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    return;
+  }
+
+  const bodyCol = p.style === 'citadel' ? '#a6967f' : p.style === 'ruin' ? '#b3a182' : '#9c8b70';
+  ctx.fillStyle = bodyCol;
+  ctx.fillRect(p.x, p.y, p.w, Math.min(p.h, 36));
+  // Subtle masonry joints
+  ctx.strokeStyle = 'rgba(42, 32, 20, 0.28)';
+  ctx.lineWidth = 1.5;
+  for (let bx = p.x; bx < p.x + p.w; bx += 42) {
+    ctx.beginPath(); ctx.moveTo(bx, p.y); ctx.lineTo(bx, p.y + Math.min(p.h, 36)); ctx.stroke();
+  }
+  // Top trim: lush scalloped moss or golden citadel border
+  if (p.style === 'moss') {
+    ctx.fillStyle = '#53a355';
+    ctx.fillRect(p.x - 2, p.y - 2, p.w + 4, 12);
+    for (let mx = p.x + 8; mx < p.x + p.w - 6; mx += 22) {
+      ctx.beginPath(); ctx.arc(mx, p.y + 10, 6 + (Math.floor(mx) % 4), 0, Math.PI); ctx.fill();
+    }
+    ctx.fillStyle = '#7cd167';
+    ctx.fillRect(p.x - 2, p.y - 2, p.w + 4, 4);
+  } else if (p.style === 'citadel') {
+    ctx.fillStyle = '#d9a441';
+    ctx.fillRect(p.x - 1, p.y - 1, p.w + 2, 8);
+    ctx.fillStyle = '#ffe99e';
+    ctx.fillRect(p.x - 1, p.y - 1, p.w + 2, 3);
+  } else {
+    ctx.fillStyle = '#6da65f';
+    ctx.fillRect(p.x, p.y, p.w, 6);
+  }
+}
+
+function drawCrumble(c) {
+  if (c.state === 'gone') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 226, 158, 0.28)';
+    ctx.setLineDash([5, 5]);
+    ctx.strokeRect(c.x, c.y, c.w, c.h);
+    ctx.restore();
+    return;
+  }
+  const jx = c.state === 'shaking' ? rand(-3, 3) : 0;
+  const jy = c.state === 'shaking' ? rand(-2, 2) : 0;
+  ctx.fillStyle = c.state === 'shaking' ? '#d49a6a' : '#a8967a';
+  ctx.fillRect(c.x + jx, c.y + jy, c.w, c.h);
+  ctx.strokeStyle = '#3b2d1f';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(c.x + jx, c.y + jy, c.w, c.h);
+  // Cracks
+  ctx.beginPath();
+  ctx.moveTo(c.x + jx + c.w * 0.3, c.y + jy);
+  ctx.lineTo(c.x + jx + c.w * 0.42, c.y + jy + c.h * 0.6);
+  ctx.lineTo(c.x + jx + c.w * 0.34, c.y + jy + c.h);
+  ctx.stroke();
+}
+
+function drawMovingPlat(m) {
+  // Faint brass track line
+  ctx.save();
+  ctx.strokeStyle = 'rgba(246, 213, 122, 0.32)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(m.x1 + m.w / 2, m.y1 + m.h / 2);
+  ctx.lineTo(m.x2 + m.w / 2, m.y2 + m.h / 2);
+  ctx.stroke();
+  ctx.restore();
+
+  drawPlatform({ x: m.x, y: m.y, w: m.w, h: m.h, style: 'brass' });
+  // Small glowing cyan stabilizer under moving platform
+  ctx.fillStyle = '#57f0ff';
+  ctx.beginPath();
+  ctx.ellipse(m.x + m.w / 2, m.y + m.h + 2, 18, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGate(g) {
+  if (g.breakable && g.open) return;
+  ctx.save();
+  if (g.breakable) {
+    ctx.fillStyle = '#8b7960';
+    ctx.fillRect(g.x, g.curY, g.w, g.h);
+    ctx.strokeStyle = '#ffb84d';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(g.x, g.curY, g.w, g.h);
+    // Glowing amber fracture lines
+    ctx.strokeStyle = '#ffcf5c';
+    ctx.beginPath();
+    ctx.moveTo(g.x + 6, g.curY + 18); ctx.lineTo(g.x + 20, g.curY + 48);
+    ctx.lineTo(g.x + 8, g.curY + 78); ctx.lineTo(g.x + 22, g.curY + 106);
+    ctx.stroke();
+    // Little hammer signifier when player approaches
+    if (dist(player.x, player.y, g.x, g.curY + g.h / 2) < 160) {
+      ctx.fillStyle = '#ffe588';
+      ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🔨 SMASH', g.x + g.w / 2, g.curY - 8);
+    }
+  } else {
+    ctx.fillStyle = g.open ? 'rgba(87, 240, 255, 0.25)' : '#5f5243';
+    ctx.fillRect(g.x, g.curY, g.w, g.h);
+    ctx.strokeStyle = g.open ? '#57f0ff' : '#d9a441';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(g.x, g.curY, g.w, g.h);
+    // Rune stripe
+    ctx.fillStyle = g.open ? '#57f0ff' : '#c9963c';
+    ctx.fillRect(g.x + g.w / 2 - 2, g.curY + 14, 4, g.h - 28);
+  }
+  ctx.restore();
+}
+
+function drawSteamVent(v) {
+  // Brass grate
+  ctx.fillStyle = '#735022';
+  ctx.fillRect(v.x, v.y, v.w, v.h);
+  ctx.strokeStyle = '#f6d57a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(v.x, v.y, v.w, v.h);
+  // Animated rising steam wisps
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const t = ((worldTime * 1.8 + i * 0.25) % 1);
+    const sy = v.y - t * 92;
+    const sw = 10 + t * 18;
+    ctx.fillStyle = `rgba(240, 252, 255, ${(1 - t) * 0.5})`;
+    ctx.beginPath();
+    ctx.ellipse(v.x + v.w / 2 + Math.sin(worldTime * 6 + i) * 5, sy, sw, 6 + t * 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPressurePlate(pp) {
+  const drop = pp.on ? 3 : 0;
+  ctx.fillStyle = pp.on ? '#57f0ff' : '#e0a542';
+  ctx.fillRect(pp.x, pp.y + drop, pp.w, pp.h - drop);
+  ctx.strokeStyle = '#332413';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(pp.x, pp.y + drop, pp.w, pp.h - drop);
+}
+
+function drawPushBlock(b) {
+  const g = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+  g.addColorStop(0, '#f0be5b'); g.addColorStop(1, '#9c6622');
+  ctx.fillStyle = g;
+  ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.strokeStyle = '#fff0bc';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+  // Gear rune center
+  ctx.strokeStyle = '#52340f';
+  ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, 9, 0, Math.PI * 2); ctx.stroke();
+}
+
+function drawSwitch(sw) {
+  ctx.save();
+  ctx.translate(sw.x, sw.y);
+  const glow = sw.on ? '#57f0ff' : '#ffbd4a';
+  const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, sw.r + 12);
+  rg.addColorStop(0, sw.on ? 'rgba(87,240,255,0.6)' : 'rgba(255,189,74,0.35)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(0, 0, sw.r + 12, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#4e3c24';
+  ctx.beginPath(); ctx.arc(0, 0, sw.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = glow;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawGrappleAnchor(a) {
+  const best = (player.grappleTier > 0) ? findBestAnchor() : null;
+  const isTarget = best === a;
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  // Support chain above
+  ctx.strokeStyle = 'rgba(92, 68, 36, 0.72)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, -90); ctx.stroke();
+
+  if (isTarget) {
+    const pulse = 1 + Math.sin(worldTime * 12) * 0.14;
+    ctx.strokeStyle = player.grappleTier === 2 ? '#57f0ff' : '#ffe878';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, (a.r + 9) * pulse, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ffd778';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.arc(0, 0, a.r - 3, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#6c4918';
+  ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawGrappleLines() {
+  const cx = player.x + player.w / 2, cy = player.y + 18;
+  if (player.grappleActive && player.grappleAnchor) {
+    const a = player.grappleAnchor;
+    ctx.save();
+    ctx.strokeStyle = player.grappleTier === 2 ? '#57f0ff' : '#ffe285';
+    ctx.lineWidth = player.grappleTier === 2 ? 4 : 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(a.x, a.y);
+    ctx.stroke();
+    ctx.restore();
+  } else if (player.grappleTier > 0) {
+    const best = findBestAnchor();
+    if (best) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 232, 128, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(best.x, best.y); ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawGearIcon(x, y, r, rot, col1, col2) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = col1;
+  for (let i = 0; i < 8; i++) {
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-r * 0.24, -r * 1.18, r * 0.48, r * 0.45);
+  }
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = col2;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawCollectible(c) {
+  if (c.x < camX - 40 || c.x > camX + W + 40) return;
+  ctx.save();
+  if (c.type === 'coin') {
+    const spinW = Math.max(0.28, Math.abs(Math.cos(c.phase * 0.85)));
+    ctx.translate(c.x, c.y);
+    ctx.fillStyle = 'rgba(255, 224, 96, 0.28)';
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.scale(spinW, 1);
+    ctx.fillStyle = '#f5bd3d';
+    ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff3ad'; ctx.lineWidth = 2; ctx.stroke();
+  } else if (c.type === 'gear') {
+    const g = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, 22);
+    g.addColorStop(0, 'rgba(255,196,88,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, 22, 0, Math.PI * 2); ctx.fill();
+    drawGearIcon(c.x, c.y, 12, worldTime * 1.8, '#e8a238', '#4f3010');
+  } else if (c.type === 'core') {
+    const g = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, 26);
+    g.addColorStop(0, 'rgba(87,240,255,0.72)'); g.addColorStop(1, 'rgba(87,240,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(worldTime * 1.4);
+    ctx.strokeStyle = '#d6ffff'; ctx.lineWidth = 2;
+    ctx.strokeRect(-10, -10, 20, 20);
+    ctx.fillStyle = '#57f0ff';
+    ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+  } else if (c.type === 'relic') {
+    const g = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, 28);
+    g.addColorStop(0, 'rgba(255,204,84,0.7)'); g.addColorStop(1, 'rgba(255,204,84,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(c.x, c.y);
+    ctx.fillStyle = '#f5b236';
+    ctx.beginPath();
+    ctx.moveTo(0, -15); ctx.lineTo(13, 0); ctx.lineTo(0, 15); ctx.lineTo(-13, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fff4bd'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#57f0ff';
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+  } else if (c.type === 'gem') {
+    const g = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, 34);
+    g.addColorStop(0, 'rgba(87,242,168,0.85)'); g.addColorStop(1, 'rgba(87,242,168,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(c.x, c.y);
+    ctx.fillStyle = '#3de896';
+    ctx.beginPath();
+    ctx.moveTo(0, -18); ctx.lineTo(13, -5); ctx.lineTo(9, 15); ctx.lineTo(-9, 15); ctx.lineTo(-13, -5);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c8ffe4';
+    ctx.beginPath();
+    ctx.moveTo(0, -18); ctx.lineTo(7, -4); ctx.lineTo(0, 2); ctx.lineTo(-7, -4);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#eafff5'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -18); ctx.lineTo(13, -5); ctx.lineTo(9, 15); ctx.lineTo(-9, 15); ctx.lineTo(-13, -5);
+    ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------- THE BOY & HIS EVOLVING MECHANICAL BACKPACK ----------
+function drawPlayer() {
+  if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) return;
+
+  // Flowing scarf drawn in world space behind boy
+  if (player.scarf.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = player.backpackTier >= 4 ? '#ffbe47' : '#d8553b';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(player.scarf[0].x, player.scarf[0].y);
+    for (let i = 1; i < player.scarf.length; i++) {
+      ctx.lineTo(player.scarf[i].x, player.scarf[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const cx = player.x + player.w / 2;
+  const bottomY = player.y + player.h;
+  const tier = player.backpackTier;
+  const walking = Math.abs(player.vx) > 25 && player.onGround;
+  const bob = walking ? Math.sin(player.animT * 16) * 2.5 : Math.sin(worldTime * 3.2) * 1;
+
+  ctx.save();
+  ctx.translate(cx, bottomY);
+  ctx.scale(player.facing * player.squashX, player.squashY);
+
+  // Subtle aura behind boy at Relic Bearer / Master Clockwork tier!
+  if (tier >= 3) {
+    const aura = ctx.createRadialGradient(0, -24, 6, 0, -24, 40 + tier * 6);
+    aura.addColorStop(0, tier >= 4 ? 'rgba(255, 226, 112, 0.36)' : 'rgba(87, 240, 255, 0.25)');
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, -24, 40 + tier * 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---- EVOLVING OVERSIZED MECHANICAL BACKPACK ----
+  ctx.save();
+  ctx.translate(-12, -23 + bob);
+
+  // Stage 3+: Orbiting Golden Relic Ring behind pack
+  if (tier >= 3) {
+    ctx.save();
+    ctx.rotate(worldTime * 1.4);
+    ctx.strokeStyle = '#ffd966';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath(); ctx.arc(-4, -2, 22 + (tier === 4 ? 4 : 0), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Animated Brass Wing-Flaps when double jumping / Tier 2+!
+  if (tier >= 2 || player.wingFlare > 0) {
+    const flap = Math.sin(worldTime * 22) * (player.wingFlare > 0 ? 0.45 : 0.08);
+    ctx.save();
+    ctx.translate(-8, -6);
+    ctx.rotate(-0.45 + flap);
+    ctx.fillStyle = tier >= 4 ? '#ffe074' : '#d6a042';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-22, -14); ctx.lineTo(-16, 4); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Pack grows visibly fuller with treasure tier!
+  const pw = 18 + tier * 2.4;
+  const ph = 24 + tier * 2.6;
+  ctx.fillStyle = tier >= 3 ? '#8c5324' : '#6c4223';
+  ctx.fillRect(-pw + 6, -ph / 2, pw, ph);
+  ctx.strokeStyle = tier >= 4 ? '#ffe98c' : '#d9a441';
+  ctx.lineWidth = 2.2;
+  ctx.strokeRect(-pw + 6, -ph / 2, pw, ph);
+
+  // Copper exhaust pipe (Tier 1+)
+  if (tier >= 1) {
+    ctx.fillStyle = '#c46c38';
+    ctx.fillRect(-pw + 8, -ph / 2 - 9, 6, 10);
+    ctx.fillStyle = '#ffe399';
+    ctx.fillRect(-pw + 7, -ph / 2 - 11, 8, 3);
+  }
+
+  // Spinning Brass Gears (always 1 tiny gear, adds 2nd & faster spin as treasure grows!)
+  drawGearIcon(-pw + 8, -4, 6 + tier * 0.7, worldTime * (2.5 + tier * 1.1), '#f2b949', '#52340f');
+  if (tier >= 1) {
+    drawGearIcon(-pw + 15, 7, 5.5, -worldTime * (3.2 + tier), '#d98f32', '#4a2b0d');
+  }
+
+  // Glowing Aether Plasma Canister on backpack (Tier 2+ or Plasma Slingshot!)
+  if (tier >= 2 || player.slingTier >= 1) {
+    const pGlow = player.slingTier === 2 ? '#ffe475' : '#57f0ff';
+    ctx.fillStyle = '#263845';
+    ctx.fillRect(-pw + 3, -4, 6, 15);
+    ctx.fillStyle = pGlow;
+    ctx.fillRect(-pw + 4, -2, 4, 11);
+  }
+
+  // Mounted Grappling Hook reel visual
+  if (player.grappleTier >= 1) {
+    ctx.fillStyle = '#ffd778';
+    ctx.beginPath(); ctx.arc(-4, ph / 2 - 4, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore(); // end backpack
+
+  // ---- BOY CHARACTER BODY ----
+  // Boots / walk cycle
+  const stride = walking ? Math.sin(player.animT * 16) * 6 : 0;
+  ctx.fillStyle = '#3b2819';
+  ctx.fillRect(-7 + stride, -9, 7, 9);
+  ctx.fillRect(1 - stride, -9, 7, 9);
+
+  // Trousers & explorer tunic
+  ctx.fillStyle = '#354f68';
+  ctx.fillRect(-7, -19 + bob * 0.4, 15, 11);
+  ctx.fillStyle = tier >= 4 ? '#f2e1bc' : '#d9c49c';
+  ctx.fillRect(-8, -32 + bob, 17, 15);
+  // Leather shoulder harness straps
+  ctx.fillStyle = '#854e24';
+  ctx.fillRect(-6, -32 + bob, 3.5, 15);
+  ctx.fillRect(4, -32 + bob, 3.5, 15);
+  ctx.fillStyle = '#f6d57a';
+  ctx.fillRect(-8, -21 + bob, 17, 3); // brass belt
+
+  // Head
+  ctx.fillStyle = '#f4c7a0';
+  ctx.beginPath(); ctx.arc(1, -38 + bob, 10.5, 0, Math.PI * 2); ctx.fill();
+  // Hair tuft
+  ctx.fillStyle = '#5c3821';
+  ctx.beginPath();
+  ctx.arc(-1, -41 + bob, 10, Math.PI * 0.85, Math.PI * 2.05);
+  ctx.fill();
+  // Explorer Eye
+  ctx.fillStyle = '#23180f';
+  ctx.beginPath(); ctx.arc(6, -37 + bob, 1.8, 0, Math.PI * 2); ctx.fill();
+
+  // Brass Aviator Goggles (lenses glow brighter as treasure rises!)
+  ctx.fillStyle = '#9c6822';
+  ctx.fillRect(-9, -45 + bob, 18, 4);
+  ctx.fillStyle = tier >= 3 ? '#68f8ff' : tier >= 1 ? '#8be9f5' : '#4a6b78';
+  ctx.beginPath(); ctx.arc(5, -43 + bob, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffd97a'; ctx.lineWidth = 1.6; ctx.stroke();
+
+  // ---- ACTIVE WEAPON IN FRONT HAND (glows brighter with tier!) ----
+  const recoilX = -player.recoil * 5;
+  ctx.save();
+  ctx.translate(10 + recoilX, -24 + bob);
+  if (player.hammerAnim > 0) {
+    // Sweeping Hammer / Wrench Slam!
+    const t = 1 - player.hammerAnim / 0.28;
+    const ang = lerp(-1.5, 1.35, t);
+    ctx.rotate(ang);
+    const hTier = player.hammerTier;
+    ctx.fillStyle = '#6c4922';
+    ctx.fillRect(-2, -32, 5, 34);
+    if (hTier >= 1) {
+      const hGlow = hTier === 2 ? '#ffe675' : '#57f0ff';
+      ctx.fillStyle = hGlow;
+      ctx.beginPath(); ctx.arc(0, -34, hTier === 2 ? 17 : 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c9963c';
+      ctx.fillRect(-13, -43, 26, 17);
+      ctx.fillStyle = hGlow;
+      ctx.fillRect(-9, -39, 18, 9);
+    } else {
+      ctx.fillStyle = '#c9963c';
+      ctx.fillRect(-8, -36, 16, 10);
+    }
+  } else {
+    // Slingshot held ready (Pebble -> Plasma -> Nova Plasma!)
+    const sTier = player.slingTier;
+    ctx.strokeStyle = sTier === 0 ? '#7d5024' : '#f6d57a';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 6); ctx.lineTo(5, -4); ctx.lineTo(10, -10);
+    ctx.moveTo(5, -4); ctx.lineTo(1, -11);
+    ctx.stroke();
+    if (sTier >= 1) {
+      const sCol = sTier === 2 ? '#ffe475' : '#57f0ff';
+      const sg = ctx.createRadialGradient(6, -10, 1, 6, -10, sTier === 2 ? 16 : 11);
+      sg.addColorStop(0, '#fff');
+      sg.addColorStop(0.45, sCol);
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(6, -10, sTier === 2 ? 16 : 11, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// ---------- ENEMIES & BOSS RENDERING ----------
+function drawEnemy(e) {
+  if (e.x + e.w < camX - 90 || e.x > camX + W + 90) return;
+  ctx.save();
+  const ex = e.x + e.w / 2, ey = e.y + e.h / 2;
+
+  if (e.type === 'beetle') {
+    ctx.translate(ex, e.y + e.h);
+    ctx.scale(e.dir, 1);
+    // Wind-up key on back
+    ctx.save();
+    ctx.translate(-6, -24);
+    ctx.strokeStyle = '#ffd778'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -6); ctx.stroke();
+    const keyW = Math.max(2, Math.abs(Math.cos(e.keyRot)) * 10);
+    ctx.strokeRect(-keyW / 2, -13, keyW, 7);
+    ctx.restore();
+    // Clicking legs
+    ctx.strokeStyle = '#4f3518'; ctx.lineWidth = 2.5;
+    for (let i = -1; i <= 1; i++) {
+      const lx = i * 9;
+      const lift = Math.sin(e.legT + i * 2) * 3;
+      ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(lx + i * 3, Math.min(0, -1 + lift)); ctx.stroke();
+    }
+    // Armored shell
+    ctx.fillStyle = e.hurtFlash > 0 ? '#fff5c8' : e.state === 'windup' ? '#ff9f40' : '#b87635';
+    ctx.beginPath(); ctx.ellipse(0, -11, 17, 11, 0, Math.PI, 0); ctx.lineTo(17, -7); ctx.lineTo(-17, -7); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#f6d57a'; ctx.lineWidth = 1.6; ctx.stroke();
+    // Glowing eye
+    ctx.fillStyle = e.state === 'charge' ? '#ff3c4f' : '#ffdf6b';
+    ctx.beginPath(); ctx.arc(10, -11, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  else if (e.type === 'sentinel') {
+    ctx.translate(ex, ey);
+    // Outer rotating rune ring
+    ctx.save();
+    ctx.rotate(e.rot);
+    ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#57f0ff';
+    ctx.fillRect(-3, -24, 6, 6); ctx.fillRect(-3, 18, 6, 6);
+    ctx.restore();
+    // Body sphere
+    ctx.fillStyle = e.hurtFlash > 0 ? '#fff5c8' : '#706354';
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffe599'; ctx.lineWidth = 1.5; ctx.stroke();
+    // Crimson eye iris
+    ctx.fillStyle = '#ff4260';
+    ctx.beginPath(); ctx.arc(0, 0, 6 + e.charge * 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff0f3';
+    ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    if (e.charge > 0) {
+      ctx.strokeStyle = `rgba(255, 84, 118, ${e.charge})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, 32 * (1 - e.charge * 0.55), 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  else if (e.type === 'golem' || e.type === 'boss') {
+    const isBoss = e.type === 'boss';
+    const sc = isBoss ? 1.55 : 1;
+    // Danger ground telegraph
+    if (e.state === 'tele' || e.state === 'slamTele') {
+      const r = isBoss ? 150 : 120;
+      ctx.fillStyle = `rgba(255, 92, 52, ${0.18 + Math.sin(worldTime * 34) * 0.1})`;
+      ctx.fillRect(ex - r, e.groundY - 10, r * 2, 10);
+    }
+    ctx.translate(ex, e.groundY);
+    ctx.scale(sc, sc);
+    const raiseArm = (e.state === 'tele' || e.state === 'slamTele') ? -24 : Math.sin(e.stepT) * 5;
+    // Boss floating halo gear!
+    if (isBoss) {
+      drawGearIcon(0, -56, 26, e.orbRot, 'rgba(246,213,122,0.55)', 'rgba(0,0,0,0)');
+    }
+    // Heavy legs
+    ctx.fillStyle = e.hurtFlash > 0 ? '#fff2c2' : '#736556';
+    ctx.fillRect(-18, -22, 14, 22);
+    ctx.fillRect(4, -22, 14, 22);
+    // Torso
+    ctx.fillStyle = e.hurtFlash > 0 ? '#fff2c2' : isBoss ? '#635348' : '#857563';
+    ctx.fillRect(-24, -58, 48, 38);
+    ctx.strokeStyle = isBoss ? '#f6d57a' : '#4a3d2f'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(-24, -58, 48, 38);
+    // Haywire glowing cracked core!
+    const lowHp = e.hp < e.maxHp * 0.5;
+    ctx.fillStyle = lowHp ? '#ff4a4a' : '#ffaa38';
+    ctx.beginPath(); ctx.arc(0, -40, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3b8';
+    ctx.beginPath(); ctx.arc(0, -40, 4, 0, Math.PI * 2); ctx.fill();
+    // Fists
+    ctx.fillStyle = '#635444';
+    ctx.fillRect(-35, -48 + raiseArm, 13, 28);
+    ctx.fillRect(22, -48 + raiseArm, 13, 28);
+    // Head
+    ctx.fillStyle = '#8f7f6d';
+    ctx.fillRect(-14, -71, 28, 15);
+    ctx.fillStyle = '#ff543d';
+    ctx.fillRect(-9, -65, 6, 4); ctx.fillRect(3, -65, 6, 4);
+    // Brass shoulder pipe
+    ctx.fillStyle = '#c9963c';
+    ctx.fillRect(14, -64, 7, 10);
+  }
+
+  ctx.restore();
+
+  // Mini HP bar above damaged non-boss enemies
+  if (e.type !== 'boss' && e.hp < e.maxHp) {
+    const bw = 34;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(ex - bw / 2, e.y - 12, bw, 5);
+    ctx.fillStyle = '#ff6b57';
+    ctx.fillRect(ex - bw / 2 + 1, e.y - 11, (bw - 2) * clamp(e.hp / e.maxHp, 0, 1), 3);
+  }
+}
+
+function drawProjectile(p) {
+  ctx.save();
+  if (p.owner === 'player') {
+    if (p.tier === 0) {
+      ctx.fillStyle = '#d9b56c';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5c4014'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      const col = p.tier === 2 ? '#ffe675' : '#57f0ff';
+      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r * 2.2);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.4, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r * 2);
+    g.addColorStop(0, '#fff0f2'); g.addColorStop(0.45, '#ff486a'); g.addColorStop(1, 'rgba(255,72,106,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    const a = clamp(p.life / p.maxLife, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    if (p.shape === 'ring') {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.width * a;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.shape === 'spark') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * a), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawSuperWave(sw) {
+  const a = 1 - clamp(sw.t / sw.maxT, 0, 1);
+  ctx.save();
+  ctx.translate(sw.x, sw.y);
+  ctx.globalAlpha = a;
+  // Giant translucent clockwork gear expanding across screen!
+  drawGearIcon(0, 0, sw.r * 0.62, worldTime * 4, 'rgba(255, 224, 112, 0.28)', 'rgba(0,0,0,0)');
+  ctx.strokeStyle = '#ffe97d';
+  ctx.lineWidth = 10 * a;
+  ctx.beginPath(); ctx.arc(0, 0, sw.r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#57f0ff';
+  ctx.lineWidth = 4 * a;
+  ctx.beginPath(); ctx.arc(0, 0, sw.r * 0.86, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// =====================================================================
+//  12. HUD, UI CONTROLS & GAME FLOW
+// =====================================================================
+function updateHUD() {
+  // Hearts
+  const hRow = document.getElementById('heartsRow');
+  let hh = '';
+  for (let i = 0; i < player.maxHp; i++) {
+    hh += `<span class="heart ${i >= player.hp ? 'empty' : ''}">❤️</span>`;
+  }
+  hRow.innerHTML = hh;
+
+  // Backpack tier
+  const pct = recalcBackpackTier();
+  document.getElementById('tierLabel').textContent = TIER_NAMES[player.backpackTier];
+  document.getElementById('tierPct').textContent = player.backpackTier >= 4 ? 'MAX' : `${pct}%`;
+  document.getElementById('tierFill').style.width = `${pct}%`;
+
+  // Zone & Gem dots
+  const zNames = ['Sunlit Outskirts', 'Clockwork Aqueducts', 'The Sky Citadel'];
+  document.getElementById('zoneName').textContent = zNames[zoneCurrent];
+  const dots = document.querySelectorAll('#gemDots .gem-dot');
+  dots.forEach((d, i) => d.classList.toggle('found', i < player.gems));
+
+  // Counters
+  document.getElementById('cCoins').textContent = player.coins;
+  document.getElementById('cGears').textContent = player.gears;
+  document.getElementById('cCores').textContent = player.cores;
+  document.getElementById('cRelics').textContent = player.relics;
+  document.getElementById('cGems').textContent = player.gems;
+
+  // Gadget belt slots
+  const sSling = document.getElementById('slotSling');
+  sSling.className = 'chip gadget-slot ' + (player.slingTier === 2 ? 'maxed' : player.slingTier === 1 ? 'upgraded' : '');
+  document.getElementById('slingName').textContent = player.slingTier === 2 ? 'Nova Plasma' : player.slingTier === 1 ? 'Plasma Sling' : 'Pebble Sling';
+  document.getElementById('slingSub').textContent = player.slingTier === 2 ? 'Triple Bolt' : player.slingTier === 1 ? `${player.cores}/5 → Nova` : `${player.cores}/2 Cores`;
+
+  const sHam = document.getElementById('slotHammer');
+  sHam.className = 'chip gadget-slot ' + (player.hammerTier === 2 ? 'maxed' : player.hammerTier === 1 ? 'upgraded' : '');
+  document.getElementById('hammerName').textContent = player.hammerTier === 2 ? 'Seismic Hammer' : player.hammerTier === 1 ? 'Shock Hammer' : 'Brass Wrench';
+  document.getElementById('hammerSub').textContent = player.hammerTier === 2 ? 'Max Shockwave' : player.hammerTier === 1 ? 'Deflects Orbs!' : `${player.relics}/2 Relics`;
+
+  const sGrap = document.getElementById('slotGrapple');
+  sGrap.className = 'chip gadget-slot ' + (player.grappleTier === 2 ? 'maxed' : player.grappleTier === 1 ? 'upgraded' : 'locked');
+  document.getElementById('grappleName').textContent = player.grappleTier === 2 ? 'Arc Winch' : player.grappleTier === 1 ? 'Grapple Hook' : 'Hook Locked';
+  document.getElementById('grappleSub').textContent = player.grappleTier === 2 ? 'Max Range' : player.grappleTier === 1 ? `${player.gears}/6 → Winch` : `${player.gears}/3 Gears`;
+
+  const sSup = document.getElementById('slotSuper');
+  const ready = player.coins >= SUPER_COST;
+  sSup.className = 'chip gadget-slot ' + (ready ? 'super-ready' : 'locked');
+  document.getElementById('superSub').textContent = ready ? 'READY! [Q]' : `${player.coins}/${SUPER_COST} Coins`;
+  document.getElementById('superFill').style.width = `${clamp(player.coins / SUPER_COST, 0, 1) * 100}%`;
+
+  const rBtn = document.getElementById('repairBtn');
+  rBtn.classList.toggle('visible', player.hp < player.maxHp && player.coins >= REPAIR_COST);
+}
+
+function resetGame() {
+  stats = { score: 0, kills: 0, coinsTotal: 0, damageTaken: 0, supersUsed: 0 };
+  playTime = 0;
+  zoneCurrent = 0;
+  // Also prevent walking inside a closed breakable wall / gate from pushBlock
+  // (already included in solids)
+  activeCheckpoint = { x: 205, y: 454 };
+  Object.assign(player, {
+    x: 205, y: 454, vx: 0, vy: 0, facing: 1,
+    onGround: false, coyote: 0, jumpBuf: 0, jumpsLeft: 2,
+    hp: 5, maxHp: 5, invuln: 0,
+    coins: 0, gears: 0, cores: 0, relics: 0, gems: 0,
+    slingTier: 0, hammerTier: 0, grappleTier: 0,
+    backpackTier: 0, treasurePts: 0,
+    slingCd: 0, hammerCd: 0, hammerAnim: 0,
+    grappleActive: false, grappleAnchor: null, grappleCd: 0,
+    wingFlare: 0, recoil: 0
+  });
+  initScarf();
+  buildWorld();
+  // Reset coin & switch visual states smoothly; spawn a subtle title-ready camera
+  camX = clamp(player.x - W * 0.28, 0, Math.max(0, WORLD_WIDTH - W));
+  camY = 480 - H * 0.72;
+  superWave = null; superFlash = 0; screenShake = 0;
+  document.getElementById('bossBarWrap').classList.remove('active');
+  document.getElementById('pauseModal').classList.remove('active');
+  document.getElementById('victoryModal').classList.remove('active');
+  document.getElementById('gameOverModal').classList.remove('active');
+  updateHUD();
+}
+
+function startGame() {
+  sfx.unlock();
+  resetGame();
+  gameState = 'playing';
+  document.getElementById('titleScreen').classList.add('hidden');
+  document.getElementById('hud').classList.add('active');
+  showToast('Explore, collect treasure & evolve your pack!');
+}
+
+function togglePause() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    document.getElementById('pTier').textContent = ROMAN[player.backpackTier];
+    document.getElementById('pGems').textContent = `${player.gems}/4`;
+    document.getElementById('pCoins').textContent = player.coins;
+    document.getElementById('pKills').textContent = stats.kills;
+    document.getElementById('pauseModal').classList.add('active');
+  } else if (gameState === 'paused') {
+    gameState = 'playing';
+    document.getElementById('pauseModal').classList.remove('active');
+  }
+}
+
+function triggerVictory() {
+  gameState = 'victory';
+  const totalScore = stats.score + player.coins * 15 + player.gems * 250 + Math.max(0, 500 - stats.damageTaken * 80);
+  const rank = (player.gems >= 3 && stats.damageTaken <= 3) ? 'RANK S' : player.gems >= 2 ? 'RANK A' : 'RANK B';
+  const mins = Math.floor(playTime / 60);
+  const secs = String(Math.floor(playTime % 60)).padStart(2, '0');
+  document.getElementById('vRank').textContent = rank;
+  document.getElementById('vTier').textContent = ROMAN[player.backpackTier];
+  document.getElementById('vGems').textContent = `${player.gems}/4`;
+  document.getElementById('vScore').textContent = totalScore;
+  document.getElementById('vTime').textContent = `${mins}:${secs}`;
+  document.getElementById('victoryModal').classList.add('active');
+}
+
+function triggerGameOver() {
+  gameState = 'gameover';
+  document.getElementById('gTier').textContent = ROMAN[player.backpackTier];
+  document.getElementById('gGems').textContent = `${player.gems}/4`;
+  document.getElementById('gScore').textContent = stats.score;
+  document.getElementById('gCoins').textContent = stats.coinsTotal;
+  document.getElementById('gameOverModal').classList.add('active');
+}
+
+function toggleMute() {
+  sfx.unlock();
+  sfx.setMuted(!sfx.muted);
+  document.getElementById('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';
+}
+
+// Button bindings
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('muteBtn').addEventListener('click', toggleMute);
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('restartPauseBtn').addEventListener('click', startGame);
+document.getElementById('playAgainBtn').addEventListener('click', startGame);
+document.getElementById('retryBtn').addEventListener('click', startGame);
+
+// Clickable gadget belt slots for convenience
+document.getElementById('slotSling').addEventListener('click', () => { if (gameState === 'playing') fireSlingshot(); });
+document.getElementById('slotHammer').addEventListener('click', () => { if (gameState === 'playing') swingHammer(); });
+document.getElementById('slotGrapple').addEventListener('click', () => { if (gameState === 'playing') tryGrapple(); });
+document.getElementById('slotSuper').addEventListener('click', () => { if (gameState === 'playing') triggerSuperMove(); });
+document.getElementById('repairBtn').addEventListener('click', () => { if (gameState === 'playing') repairHeart(); });
+
+// =====================================================================
+//  13. BOOT & FIXED-CLAMP RAF LOOP
+// =====================================================================
+buildWorld();
+initScarf();
+
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+  update(dt);
+  render();
+  clearJust();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
